@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '../../components/ui.jsx'
+import { Button, Icon } from '../../components/ui.jsx'
 import { STEPS } from '../../state/flow.js'
 import { refreshOpenStatuses } from '../../services/googleAuth.js'
 
@@ -49,10 +49,10 @@ export default function Dashboard({ s, d }) {
 
   return <>
     <Button variant="ghost" onClick={() => d({ type:"goto", step:STEPS.indexOf("success") })}>Retour à mes messages</Button>
-    <div className="dashboard-heading"><div><h2>Tes candidatures</h2><p className="sub">Les réponses arrivent directement dans ta boîte Gmail ; les ouvertures sont des signaux liés au chargement des images.</p></div><div className="dashboard-actions"><Button variant="ghost" onClick={() => checkOpens()} disabled={checkingOpens || !hasPublicTracker}>{checkingOpens ? 'Vérification…' : '↻ Vérifier les ouvertures'}</Button><a className="gmail-link" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noreferrer">Voir mes réponses dans Gmail ↗</a></div></div>
+    <div className="dashboard-heading"><div><h2>Tes candidatures</h2><p className="sub">Les réponses arrivent directement dans ta boîte Gmail ; les ouvertures sont des signaux liés au chargement des images.</p></div><div className="dashboard-actions"><Button variant="ghost" onClick={() => checkOpens()} disabled={checkingOpens || !hasPublicTracker}>{checkingOpens ? 'Vérification…' : <><Icon name="refresh" />Vérifier les ouvertures</>}</Button><a className="gmail-link" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noreferrer">Voir mes réponses dans Gmail ↗</a></div></div>
     {message && <p className={/^Signaux/.test(message) ? 'dashboard-message' : 'auth-error'}>{message}</p>}
     {!applications.length ? <div className="card dashboard-empty"><b>Aucun e-mail n’a encore été envoyé.</b><p>Envoie d’abord les candidatures depuis l’écran final pour suivre les ouvertures et les réponses.</p></div> : <>
-      <div className="stats">{stats.map(([label, value, kind], index) => <div key={label} className={`card rise stat-${kind}`} style={{ '--i':index }}><span>{label}</span><b>{value}</b><div className="bar"><i style={{ '--w':`${applications.length ? value / applications.length * 100 : 0}%` }}/></div></div>)}</div>
+      <div className="stats">{stats.map(([label, value, kind], index) => <div key={label} className={`card rise stat-${kind}`} style={{ '--i':index }}><span>{label}</span><b>{value}</b></div>)}</div>
       <p className="tracking-note">Stage Finder ne lit pas ta boîte mail : ouvre une candidature pour indiquer toi-même la réponse reçue. {hasPublicTracker ? 'Un signal d’ouverture signifie que l’image du message a été chargée ; son absence ne prouve pas que le message n’a pas été lu.' : 'Aucun pixel actif pour ces envois. Le suivi nécessite un domaine public en HTTPS.'}</p>
       <h3 className="dashboard-title">Suivi des entreprises</h3>
       <div className="application-list">{applications.map((application) => <button className={`application ${activeId === application.companyId ? 'active' : ''}`} key={application.companyId} onClick={() => setActiveId(application.companyId)}><div><b>{application.companyName}</b><p>Envoyée le {dateTime(application.sentAt)}</p></div><div className="application-badges"><span className={`status status-${STATUS_CLASS[application.status] || 'pending'}`}>{application.status || 'En attente'}</span><span className={`open-status ${application.seenAt ? 'opened' : ''}`}>{application.seenAt ? 'Image chargée' : 'Aucun signal'}</span></div></button>)}</div>

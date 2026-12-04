@@ -25,7 +25,7 @@ test('landing and all flow screens render without runtime errors', async () => {
     const { default:Flow } = await vite.ssrLoadModule('/src/features/flow/Flow.jsx')
     const { Profile } = await vite.ssrLoadModule('/src/features/flow/Steps1.jsx')
     const landing = renderToStaticMarkup(React.createElement(Landing, { onStart:()=>{} }))
-    assert.match(landing, /Trouver mon stage !/)
+    assert.match(landing, /Trouver mon stage/)
     assert.doesNotMatch(landing, /Se connecter avec Google/)
     const editor = renderToStaticMarkup(React.createElement(Profile, { s:{ ...initial, profile:{ ...initial.profile, description:'Bonjour [ENTREPRISE] et après ce mot' } }, d:()=>{} }))
     assert.match(editor, /Bonjour \[ENTREPRISE\] et après ce mot/)

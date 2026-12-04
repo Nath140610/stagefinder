@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Check } from '../../components/ui.jsx'
+import { Button, Check, Icon } from '../../components/ui.jsx'
 import { STEPS } from '../../state/flow.js'
 import { accountExpired, sendApplications, personaliseMail, trackingEnabled } from '../../services/googleAuth.js'
 import GoogleSignIn from '../../components/GoogleSignIn.jsx'
@@ -71,7 +71,7 @@ export function EmailConnect({ s, d }) {
     d({ type:'put', key:'emailProvider', value:'Google' })
     d({ type:'put', key:'emailAccount', value:account })
   }
-  return <div className="email-connect"><div className="mail-orbit">✉</div><h2>Ton compte. Tes candidatures. Un seul envoi.</h2><p className="sub">Paiement confirmé. Connecte Google : Stage Finder enverra un e-mail personnalisé à chaque entreprise sélectionnée, avec ton CV et ta lettre, lorsque tu lanceras l’envoi.</p>{gmailEnabled && <>{connected && <p className="notice">Compte connecté : <b>{s.emailAccount.email}</b></p>}<GoogleSignIn onConnect={connect} label={connected ? 'Changer de compte Google' : 'Se connecter avec Google'} />{connected && <Button disabled={!s.cv || !s.letter} onClick={() => { d({ type:'put', key:'emailProvider', value:'Google' }); d({ type:'next' }) }}>Vérifier mes candidatures avant l’envoi</Button>}{(!s.cv || !s.letter) && <small>Ajoute ton CV et ta lettre dans le récapitulatif pour l’envoi automatique.</small>}<small>Seule l’autorisation d’envoyer des e-mails est demandée. Garde cette page ouverte pendant les envois.</small></>}<Button variant="ghost" onClick={() => d({ type:'back' })}>Retour au paiement</Button></div>
+  return <div className="email-connect"><div className="mail-orbit"><Icon name="mail" size={22} /></div><h2>Ton compte. Tes candidatures. Un seul envoi.</h2><p className="sub">Paiement confirmé. Connecte Google : Stage Finder enverra un e-mail personnalisé à chaque entreprise sélectionnée, avec ton CV et ta lettre, lorsque tu lanceras l’envoi.</p>{gmailEnabled && <>{connected && <p className="notice">Compte connecté : <b>{s.emailAccount.email}</b></p>}<GoogleSignIn onConnect={connect} label={connected ? 'Changer de compte Google' : 'Se connecter avec Google'} />{connected && <Button disabled={!s.cv || !s.letter} onClick={() => { d({ type:'put', key:'emailProvider', value:'Google' }); d({ type:'next' }) }}>Vérifier mes candidatures avant l’envoi</Button>}{(!s.cv || !s.letter) && <small>Ajoute ton CV et ta lettre dans le récapitulatif pour l’envoi automatique.</small>}<small>Seule l’autorisation d’envoyer des e-mails est demandée. Garde cette page ouverte pendant les envois.</small></>}<Button variant="ghost" onClick={() => d({ type:'back' })}>Retour au paiement</Button></div>
 }
 
 export function Preparation({ s, d }) {
@@ -81,8 +81,8 @@ export function Preparation({ s, d }) {
     setDone(total)
     d({ type:'put', key:'prepared', value:total > 0 })
   }, [total, d])
-  const text = done === total ? 'Tout est prêt !' : done ? 'Vérification des entreprises…' : 'Préparation de tes candidatures…'
-  return <div className="prepare"><div className="findy-worker"><span>●</span><b>✉</b></div><h2>{text}</h2><p className="sub">Findy prépare tes documents, sans envoyer d’e-mail.</p><div className="prepare-count"><b>{done}</b><span> / {total}</span></div><div className="prepare-track"><i style={{ width:`${total ? done / total * 100 : 0}%` }}/></div><div className="prepare-list">{s.companies.filter((company) => s.selected.includes(company.id)).map((company, index) => <div key={company.id} className={index < done ? 'ready' : ''}>{index < done ? '✓' : '○'} {company.name}</div>)}</div></div>
+  const text = done === total ? 'Tout est prêt' : done ? 'Vérification des entreprises…' : 'Préparation de tes candidatures…'
+  return <div className="prepare"><div className="findy-worker"><Icon name="mail" size={22} /></div><h2>{text}</h2><p className="sub">Findy prépare tes documents, sans envoyer d’e-mail.</p><div className="prepare-count"><b>{done}</b><span> / {total}</span></div><div className="prepare-track"><i style={{ width:`${total ? done / total * 100 : 0}%` }}/></div><div className="prepare-list">{s.companies.filter((company) => s.selected.includes(company.id)).map((company, index) => <div key={company.id} className={index < done ? 'ready' : ''}>{index < done ? '✓' : '○'} {company.name}</div>)}</div></div>
 }
 
 export function Success({ s, d, onNext }) {
@@ -100,7 +100,7 @@ export function Success({ s, d, onNext }) {
   const pending = applications.filter(company => company.email && !s.applications.some(sent => sent.companyId === company.id))
   const manual = s.emailProvider === 'manual'
   const copyMessage = async company => {
-    try { await navigator.clipboard.writeText(personaliseMail(s.profile.description, company.name)); setStatus(`Message pour ${company.name} copié. Pense aux pièces jointes !`) }
+    try { await navigator.clipboard.writeText(personaliseMail(s.profile.description, company.name)); setStatus(`Message pour ${company.name} copié. Pense aux pièces jointes.`) }
     catch { setStatus('Copie indisponible : sélectionne le texte du message ci-dessous.') }
   }
 
@@ -138,8 +138,8 @@ export function Success({ s, d, onNext }) {
 
   const complete = !pending.length && s.applications.length > 0
   return <div className="center success">
-    <div className="findy-success">{complete ? '✓' : '✉'}</div>
-    <h2>{complete ? 'Tes candidatures sont parties !' : 'Prêt à envoyer la première ?'}</h2>
+    <div className="findy-success"><Icon name={complete ? 'check' : 'mail'} size={22} /></div>
+    <h2>{complete ? 'Tes candidatures sont parties' : 'Prêt à envoyer la première ?'}</h2>
     <p className="sub">Compte expéditeur : <b>{s.emailAccount?.email}</b></p>
     <div className={`test-send ${sending ? 'is-sending' : ''}`}>
       <b>{complete ? `${s.applications.length} candidature(s) envoyée(s)` : `${pending.length} candidature(s) à envoyer automatiquement`}</b>
@@ -148,7 +148,7 @@ export function Success({ s, d, onNext }) {
       {pending.length > 0 && <p className="notice"><b>Envoi réel :</b> ces e-mails partiront de ton compte vers les entreprises ci-dessous et ne pourront pas être annulés.</p>}
       <details><summary>Vérifier les destinataires et les messages</summary>{pending.map(company => <div key={company.id}><b>{company.name} · {company.email}</b><p className="mail-preview">{personaliseMail(s.profile.description, company.name)}</p></div>)}</details>
       <p>Pièces jointes : {s.cv?.name || 'CV manquant'} · {s.letter?.name || 'Lettre manquante'}</p>
-      {sending && <div className="mail-send-scene" aria-live="polite"><span className="send-envelope">✉</span><strong>Envoi des candidatures, une par une…</strong></div>}
+      {sending && <div className="mail-send-scene" aria-live="polite"><span className="send-envelope"><Icon name="mail" size={22} /></span><strong>Envoi des candidatures, une par une…</strong></div>}
       {status && <p role="status" className={issue ? 'auth-error' : 'success-message'}>{status}</p>}
       {issue?.uncertain && <div className="notice"><a href="https://mail.google.com/mail/u/0/#sent" target="_blank" rel="noreferrer">Vérifier mes messages envoyés dans Gmail ↗</a><p>Vérifie dans le compte {s.emailAccount?.email} si le dernier destinataire a déjà reçu sa candidature.</p><Button variant="ghost" onClick={() => { const company = applications.find(row => row.id === issue.companyId); if (company) d({ type:'put', key:'applications', value:[...s.applications, { companyId:company.id, companyName:company.name, companyEmail:company.email, recipientEmail:company.email, status:'En attente', sentAt:new Date().toISOString(), confirmedManually:true }] }); setIssue(null); setStatus('Message marqué comme envoyé après ta vérification.') }}>Oui, ce message figure dans mes envois</Button><Button variant="ghost" onClick={() => { setIssue(null); setStatus('Tu peux relancer les candidatures restantes.') }}>J’ai vérifié : ce message n’a pas été envoyé</Button></div>}
       {(issue?.reconnect || accountExpired(s.emailAccount)) && !sending && <GoogleSignIn label="Reconnecter Google" onConnect={account => { d({ type:'put', key:'emailAccount', value:account }); setIssue(null); setStatus(`Compte connecté : ${account.email}. Tu peux reprendre l’envoi.`) }} />}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Field, Button } from '../../components/ui.jsx'
+import { Field, Button, Icon } from '../../components/ui.jsx'
 import { searchCompanies, citySuggestions, findCompanyEmail, findCompanyEmails, safeWebsite, fold } from '../../services/companies.js'
 import { DOMAIN_CONFIG, DOMAIN_PARENT } from '../../services/domainConfig.js'
 
@@ -37,7 +37,7 @@ export function Profile({ s, d }) {
     <div className="form">
       <Field label="Nom et prénom"><input required value={p.name} onChange={set('name')} placeholder="Prénom Nom" /></Field>
       <Field label="Formation / classe"><input required value={p.level} onChange={set('level')} placeholder="Seconde, BTS SIO, L2…" /></Field>
-      <Field label={`Domaine recherché (${matchingDomains.length} résultats)`}><div className="domain-search"><span aria-hidden="true">⌕</span><input aria-label="Rechercher un domaine" value={domainQuery} onChange={(e)=>setDomainQuery(e.target.value)} placeholder="Rechercher un domaine…" /></div><select required value={p.domain} onChange={set('domain')}><option value="">Choisis un domaine</option>{matchingDomains.map((domain)=><option key={domain} value={domain}>{domain}</option>)}</select></Field>
+      <Field label={`Domaine recherché (${matchingDomains.length} résultats)`}><div className="domain-search"><Icon name="search" /><input aria-label="Rechercher un domaine" value={domainQuery} onChange={(e)=>setDomainQuery(e.target.value)} placeholder="Rechercher un domaine…" /></div><select required value={p.domain} onChange={set('domain')}><option value="">Choisis un domaine</option>{matchingDomains.map((domain)=><option key={domain} value={domain}>{domain}</option>)}</select></Field>
       {DOMAIN_PARENT[p.domain] && <small>Recherche fondée sur l’activité du secteur « {DOMAIN_PARENT[p.domain]} ». Vérifie la spécialité de chaque entreprise avant de postuler.</small>}
       <div className="row"><Field label="Début"><input required type="date" value={p.start} onChange={set('start')} /></Field>
         <Field label="Fin"><input required type="date" min={p.start || undefined} value={p.end} onChange={set('end')} /></Field></div>
@@ -59,7 +59,7 @@ export function Location({ s, d }) {
     const timer = setTimeout(() => citySuggestions(location.city).then(rows => { if (request.current === generation) setSuggestions(rows) }).catch(() => { if (request.current === generation) setStatus('Suggestions indisponibles. Réessaie dans un instant.') }), 350)
     return () => { clearTimeout(timer); request.current++ }
   }, [location.city, location.latitude])
-  const choose = row => { request.current++; set(row); setSuggestions([]); setStatus('Zone confirmée. À toi de régler le rayon !') }
+  const choose = row => { request.current++; set(row); setSuggestions([]); setStatus('Zone confirmée. Règle maintenant ton rayon.') }
   const locate = () => {
     if (!navigator.geolocation) { setStatus('Saisis une ville pour choisir ta zone.'); return }
     const generation = ++request.current
@@ -71,13 +71,13 @@ export function Location({ s, d }) {
     }, () => { setBusy(false); setStatus('Position inaccessible. Choisis une ville ci-dessous.'); }, { timeout: 10000, maximumAge: 300000 })
   }
   return <>
-    <span className="eyebrow">Ton terrain de jeu</span><h2>Trouver mon stage !</h2>
+    <span className="eyebrow">Ton terrain de jeu</span><h2>Où chercher ton stage</h2>
     <p className="sub">Ta ville, ton rayon, tes possibilités. Le prochain arrêt, c’est peut-être ton stage.</p>
-    {location.latitude != null ? <SearchMap location={location} companies={[]} /> : <div className="location-placeholder"><span aria-hidden="true">⌖</span><b>Tout commence par une bonne adresse.</b><p>Choisis ta ville pour afficher ta zone.</p></div>}
+    {location.latitude != null ? <SearchMap location={location} companies={[]} /> : <div className="location-placeholder"><Icon name="locate" size={24} /><b>Tout commence par une bonne adresse.</b><p>Choisis ta ville pour afficher ta zone.</p></div>}
     <div className="form">
       <Field label="Ville ou code postal"><input autoComplete="off" value={location.city} onChange={event => { request.current++; set({ city: event.target.value, latitude: null, longitude: null }); setStatus('') }} placeholder="Paris, Lyon, 33000…" /></Field>
       {!!suggestions.length && <div className="city-suggestions" aria-label="Villes proposées">{suggestions.map(row => <button key={`${row.latitude}:${row.longitude}`} onClick={() => choose(row)}>{row.label}<span>Choisir →</span></button>)}</div>}
-      <div><Button variant="ghost" onClick={locate} disabled={busy}>{busy ? 'Localisation…' : '⌖ Utiliser ma position'}</Button></div>
+      <div><Button variant="ghost" onClick={locate} disabled={busy}>{busy ? 'Localisation…' : <><Icon name="locate" />Utiliser ma position</>}</Button></div>
       {status && <p role="status" className="helper-text">{status}</p>}
       <Field label={`Rayon de recherche : ${location.radius} km`}><input type="range" min="1" max="50" value={location.radius} onChange={event => set({ radius: Number(event.target.value) })} /></Field>
       <Field label="Nom d’une entreprise (facultatif)"><input maxLength="80" value={location.keyword || ''} onChange={event => set({ keyword: event.target.value })} placeholder="Nom d’une entreprise…" /></Field>
@@ -154,7 +154,7 @@ export function Companies({ s, d }) {
     finally { setContactBusy(false) }
   }
   return <>
-    <span className="eyebrow">Les bonnes pistes, près de toi</span><h2>{loading ? 'On fait chauffer la carte…' : `À toi de jouer, ${s.profile.name.split(' ')[0] || 'explorateur'} !`}</h2>
+    <span className="eyebrow">Les bonnes pistes, près de toi</span><h2>{loading ? 'On fait chauffer la carte…' : `À toi de jouer, ${s.profile.name.split(' ')[0] || 'explorateur'}`}</h2>
     <p className="sub">{s.profile.domain} · {s.location.city} · {s.location.radius} km{!error && s.companies.length > 0 && <> · <b>{s.companies.length} entreprises repérées</b></>}</p>
     {loading && <div className="search-progress" role="status"><div className="search-radar" aria-hidden="true"><span className="radar-sweep" /><i /><i /><i /><b /></div><div className="search-progress-head"><b>{progress.value}%</b><span>{progress.message}</span></div><div className="search-progress-track loading"><i style={{ width: `${progress.value}%` }} /></div><small>On croise l’activité et la distance. Les bonnes adresses méritent quelques secondes.</small></div>}
     {error && <div className="empty-state" role="alert"><h3>La carte a besoin d’un second essai.</h3><p>{error}</p><Button onClick={() => setAttempt(value => value + 1)}>Réessayer</Button></div>}
@@ -167,7 +167,7 @@ export function Companies({ s, d }) {
       <p className="helper-text">{rows.length} affichées · {emailsAvailable} avec e-mail · {s.selected.length} sélectionnée{s.selected.length > 1 ? 's' : ''}. Clique sur « + Sélectionner » pour choisir celles à contacter. Une adresse e-mail est nécessaire pour l’envoi automatique. Les résultats sont des pistes, pas des offres de stage confirmées.</p>
       {!loading && visibleCount >= s.companies.length && !rows.length && <div className="empty-state"><h3>Pas encore la bonne prise.</h3><p>{s.companies.length ? 'Essaie sans filtre pour retrouver toutes les entreprises.' : 'Élargis le rayon ou retire le filtre d’enseigne. Vérifie aussi le domaine choisi.'}</p><Button variant="ghost" onClick={() => s.companies.length ? (setQuery(''), setEmailOnly(false)) : d({ type: 'back' })}>{s.companies.length ? 'Effacer les filtres' : 'Ajuster ma recherche'}</Button></div>}
       <div className="list">{rows.map((company, index) => <article key={company.id} className={`company live-card ${s.selected.includes(company.id) ? 'on' : ''}`} style={{ '--i': Math.min(index, 8) }}>
-        <div className="company-content"><div className="company-heading"><h3>{company.name}</h3><span>{company.distance} km</span></div><p>{company.address || company.location || 'Adresse à consulter sur la fiche source'}</p><small>{company.relevance}</small><div className="company-tags"><span className={company.email ? 'available' : ''}>{company.email ? `✉ ${company.email}` : company.website ? '↗ Site disponible' : '⌖ Fiche entreprise'}</span><span>{company.source === 'annuaire' ? 'Annuaire officiel' : 'OpenStreetMap'}</span></div><div className="company-actions"><button onClick={() => { setActiveId(company.id); setContactMessage(''); setManualEmail('') }}>Voir les coordonnées ↗</button><button disabled={!company.email} aria-pressed={s.selected.includes(company.id)} onClick={() => d({ type: 'toggle', id: company.id })}>{s.selected.includes(company.id) ? '✓ Sélectionnée' : company.email ? '+ Sélectionner' : 'Adresse e-mail requise'}</button></div></div>
+        <div className="company-content"><div className="company-heading"><h3>{company.name}</h3><span>{company.distance} km</span></div><p>{company.address || company.location || 'Adresse à consulter sur la fiche source'}</p><small>{company.relevance}</small><div className="company-tags"><span className={company.email ? 'available' : ''}>{company.email ? <><Icon name="mail" size={14} />{company.email}</> : company.website ? <><Icon name="arrow" size={14} />Site disponible</> : <><Icon name="locate" size={14} />Fiche entreprise</>}</span><span>{company.source === 'annuaire' ? 'Annuaire officiel' : 'OpenStreetMap'}</span></div><div className="company-actions"><button onClick={() => { setActiveId(company.id); setContactMessage(''); setManualEmail('') }}>Voir les coordonnées ↗</button><button disabled={!company.email} aria-pressed={s.selected.includes(company.id)} onClick={() => d({ type: 'toggle', id: company.id })}>{s.selected.includes(company.id) ? <><Icon name="check" size={14} />Sélectionnée</> : company.email ? '+ Sélectionner' : 'Adresse e-mail requise'}</button></div></div>
       </article>)}</div>
       <p className="source-note">Données publiques : <a href="https://annuaire-entreprises.data.gouv.fr/" target="_blank" rel="noreferrer">Annuaire des Entreprises</a> et <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>. Liste limitée aux 100 premières correspondances ; recherche automatique sur les 40 premiers sites renseignés. Les données et les adresses publiées peuvent être incomplètes.</p>
     </>}

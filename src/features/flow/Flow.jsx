@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import Logo from '../../components/Logo.jsx'
-import { Button } from '../../components/ui.jsx'
+import { Button, Icon } from '../../components/ui.jsx'
 import { STEPS } from '../../state/flow.js'
 import { Profile, Location, Companies } from './Steps1.jsx'
 import { Summary, EmailConnect, Preparation, Success } from './Steps2.jsx'
@@ -29,6 +29,6 @@ export default function Flow({ s, d }) {
       <header className="top"><Logo />{!hideNav && <div className="progress"><i style={{ width: `${(s.step+1) / STEPS.indexOf('success') * 100}%` }} /></div>}</header>
       <main key={id} className={`stage ${s.dir>0?'fwd':'back'}`}>{body}</main>
       {!hideNav && <footer className="nav">{!(id === 'summary' && s.payment?.status === 'paid') ? <Button variant="ghost" onClick={()=>d({type:'back'})}>Retour</Button> : <span />}
-        <Button disabled={cannotContinue} onClick={()=>d({type:'next'})}>{id === 'location' ? 'Trouver les bonnes pistes ↗' : 'Continuer'}</Button></footer>}
+        <Button disabled={cannotContinue} onClick={()=>d({type:'next'})}>{id === 'location' ? <>Trouver les bonnes pistes <Icon name="arrow" /></> : 'Continuer'}</Button></footer>}
     </div>)
 }

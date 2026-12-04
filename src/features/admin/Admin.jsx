@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Logo from '../../components/Logo.jsx'
-import { Button } from '../../components/ui.jsx'
+import { Button, Icon } from '../../components/ui.jsx'
 
 const euro = cents => new Intl.NumberFormat('fr-FR', { style:'currency', currency:'EUR' }).format(cents / 100)
 async function request(path, body) {
@@ -34,7 +34,7 @@ export default function Admin() {
   }
   const maxVisits = Math.max(1, ...(stats?.byDay || []).map(day => day.visits))
   return <div className="admin-page">
-    <header className="admin-header"><Logo /><a href="/">Voir le site ↗</a></header>
+    <header className="admin-header"><Logo /><a href="/">Voir le site <Icon name="arrow" size={14} /></a></header>
     <main className="admin-main">
       <div className="admin-heading"><div><span className="eyebrow">Stage Finder</span><h1>Administration</h1><p>Visites, formulaires et paiements confirmés.</p></div>{stats && <Button variant="ghost" onClick={logout}>Déconnexion</Button>}</div>
       {loading ? <p role="status">Chargement des statistiques…</p> : !stats ? <form className="admin-login card" onSubmit={login}><h2>Accès protégé</h2><p>Saisis le mot de passe administrateur.</p><label htmlFor="admin-password">Mot de passe</label><input id="admin-password" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /><Button disabled={busy} type="submit">{busy ? 'Connexion…' : 'Se connecter'}</Button>{error && <p className="auth-error" role="alert">{error}</p>}</form> : <>

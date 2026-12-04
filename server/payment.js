@@ -45,6 +45,9 @@ async function stripe(path, options = {}) {
     return result
   } finally { clearTimeout(timeout) }
 }
+// Stripe sends the buyer back into the app itself, in the same tab, where the
+// order saved in sessionStorage is restored at the payment step.
+export const RETURN_PATHS = { success:'/?checkout=success&session_id={CHECKOUT_SESSION_ID}', cancelled:'/?checkout=cancelled' }
 const originFor = request => {
   const origin = request.headers.origin
   if (!origin || new URL(origin).host !== request.headers.host) throw new Error('Origine du paiement invalide.')
@@ -56,7 +59,7 @@ export async function createCheckout({ ids, nonce, request, consent }) {
   const origin = originFor(request)
   if (!acceptedAll(consent)) throw new Error('Accepte les conditions avant de commander.')
   if (paymentMode() === 'live' && !legalReady()) throw Object.assign(new Error('Les commandes ne sont pas encore ouvertes.'), { status:503 })
-  const params = new URLSearchParams({ mode:'payment', locale:'fr', 'allowed_payment_method_types[0]':'card', 'line_items[0][price_data][currency]':'eur', 'line_items[0][price_data][unit_amount]':'200', 'line_items[0][price_data][product_data][name]':'Préparation des candidatures', 'line_items[0][quantity]':'1', 'line_items[1][price_data][currency]':'eur', 'line_items[1][price_data][unit_amount]':'50', 'line_items[1][price_data][product_data][name]':'Entreprise sélectionnée', 'line_items[1][quantity]':String(count), 'metadata[count]':String(count), 'metadata[selection_hash]':hash, 'metadata[nonce_hash]':digest(nonce), 'metadata[terms_version]':TERMS_VERSION, 'metadata[withdrawal_waiver_at]':new Date().toISOString(), success_url:`${origin}/payment-return?session_id={CHECKOUT_SESSION_ID}`, cancel_url:`${origin}/payment-return?cancelled=1` })
+  const params = new URLSearchParams({ mode:'payment', locale:'fr', 'allowed_payment_method_types[0]':'card', 'line_items[0][price_data][currency]':'eur', 'line_items[0][price_data][unit_amount]':'200', 'line_items[0][price_data][product_data][name]':'Préparation des candidatures', 'line_items[0][quantity]':'1', 'line_items[1][price_data][currency]':'eur', 'line_items[1][price_data][unit_amount]':'50', 'line_items[1][price_data][product_data][name]':'Entreprise sélectionnée', 'line_items[1][quantity]':String(count), 'metadata[count]':String(count), 'metadata[selection_hash]':hash, 'metadata[nonce_hash]':digest(nonce), 'metadata[terms_version]':TERMS_VERSION, 'metadata[withdrawal_waiver_at]':new Date().toISOString(), success_url:`${origin}${RETURN_PATHS.success}`, cancel_url:`${origin}${RETURN_PATHS.cancelled}` })
   const session = await stripe('checkout/sessions', { method:'POST', body:params })
   if (!session.id || !session.url || !/^https:\/\/checkout\.stripe\.com\//.test(session.url)) throw Object.assign(new Error('Stripe n’a pas renvoyé de page de paiement valide.'), { status:502 })
   return { sessionId:session.id, url:session.url, count, amount:amountCents(count) }
@@ -108,9 +111,13 @@ export async function paymentApi(request, response, pathname) {
   } catch (error) { return send(response, error.status || 400, { error:error.message || 'Paiement indisponible.' }) }
 }
 
+// Older sessions were created with /payment-return: send them to the app too.
 export function paymentReturn(request, response) {
   const url = new URL(request.url, 'http://localhost')
-  const cancelled = url.searchParams.has('cancelled')
-  response.writeHead(200, { 'content-type':'text/html; charset=utf-8', 'cache-control':'no-store', 'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'" })
-  response.end(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Retour Stripe · Stage Finder</title><body style="font:18px system-ui;max-width:500px;margin:15vh auto;padding:24px;color:#193529"><h1>${cancelled ? 'Paiement annulé' : 'Retour du paiement'}</h1><p>${cancelled ? 'Aucun accès n’a été débloqué.' : 'Reviens à l’onglet Stage Finder : le paiement y est vérifié directement auprès de Stripe avant la connexion Google.'}</p><p>Tu peux fermer cet onglet.</p></body></html>`)
+  const sessionId = url.searchParams.get('session_id') || ''
+  const target = !url.searchParams.has('cancelled') && /^cs_(?:test_|live_)?[a-zA-Z0-9]{10,100}$/.test(sessionId)
+    ? `/?checkout=success&session_id=${encodeURIComponent(sessionId)}`
+    : '/?checkout=cancelled'
+  response.writeHead(303, { location:target, 'cache-control':'no-store' })
+  response.end()
 }

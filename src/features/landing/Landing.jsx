@@ -20,7 +20,7 @@ export default function Landing({ onStart }) {
           <div className="hero-copy">
             <h1>Ton prochain stage,<br /><span>juste au coin</span></h1>
             <p>Choisis ton domaine et ta ville. Stage Finder repère les entreprises autour de toi et t’aide à leur écrire.</p>
-            <div className="hero-cta"><Button onClick={() => onStart()}>Trouver mon stage <Icon name="arrow" /></Button><a className="text-link" href="#comment">Comment ça marche</a></div>
+            <div className="hero-cta"><Button onClick={() => onStart()}>Trouver mon stage <Icon name="arrow" /></Button><a className="btn ghost" href="#comment">Comment ça marche</a></div>
             <p className="hero-meta"><i className="dot" aria-hidden="true" />Recherche gratuite · envoi dès 2,50 €</p>
           </div>
         </section>

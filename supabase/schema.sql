@@ -43,6 +43,9 @@ create table if not exists public.trackers (
   opened_at timestamptz,
   opens integer not null default 0
 );
+-- Ajouté après la première version : sans risque si la colonne existe déjà.
+alter table public.trackers add column if not exists last_opened_at timestamptz;
+create index if not exists trackers_created_at_idx on public.trackers (created_at);
 
 create index if not exists visits_visited_at_idx on public.visits (visited_at);
 create index if not exists checkouts_paid_at_idx on public.checkouts (paid_at) where paid_at is not null;
@@ -56,5 +59,5 @@ alter table public.trackers enable row level security;
 
 revoke all on public.visits, public.flows, public.links, public.checkouts, public.trackers from anon, authenticated;
 grant select, insert, update on public.visits, public.flows, public.links, public.checkouts, public.trackers to service_role;
--- Le serveur efface les statistiques et les jetons de suivi de plus de 13 mois.
+-- Le serveur efface les statistiques de plus de 13 mois et les jetons de suivi de plus de 6 mois.
 grant delete on public.visits, public.flows, public.trackers to service_role;

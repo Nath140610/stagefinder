@@ -2,7 +2,7 @@ import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { clientAddress } from './clientAddress.js'
-import { createSupabaseBackend, supabaseConfigured } from './database.js'
+import { createSupabaseBackend, supabaseConfigured, TRACKER_RETENTION_MS } from './database.js'
 
 const SESSION_COOKIE = 'sf_admin'
 const REF_COOKIE = 'sf_ref'
@@ -32,6 +32,8 @@ async function body(request) {
   return JSON.parse(raw)
 }
 const validId = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+const validToken = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{32}$/.test(value)
+const PURGE_INTERVAL = 6 * 3600 * 1000
 const validCode = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{8,24}$/.test(value)
 
 function createFileBackend(path) {
@@ -51,7 +53,7 @@ function createFileBackend(path) {
 }
 
 export function createAnalyticsStore(file, injectedBackend) {
-  let loaded, activeBackend
+  let loaded, activeBackend, lastPurge = 0
   let saves = Promise.resolve()
   // An explicit file wins, so tests and local runs never write to the production database.
   const backend = () => activeBackend ||= injectedBackend || (!file && !process.env.ANALYTICS_DATA_FILE && supabaseConfigured() ? createSupabaseBackend() : createFileBackend(file || process.env.ANALYTICS_DATA_FILE || resolve(process.cwd(), 'data/analytics.json')))
@@ -124,28 +126,45 @@ export function createAnalyticsStore(file, injectedBackend) {
         .map(([sessionId, item]) => ({ sessionId, amount:item.amount }))
     },
     async checked(sessionId) { return change(data => { if (data.checkouts[sessionId]) data.checkouts[sessionId].checkedAt = Date.now() }) },
+    // Tracking tokens past their retention are forgotten, in memory and in the database.
+    async purgeTrackers(now = Date.now()) {
+      const data = await state()
+      lastPurge = now
+      const expired = Object.keys(data.trackers).filter(token => !(data.trackers[token].createdAt > now - TRACKER_RETENTION_MS))
+      for (const token of expired) delete data.trackers[token]
+      if (backend().purge) await backend().purge('trackers', expired)
+      else if (expired.length) await change(() => {})
+      return expired.length
+    },
     async registerTrackers(applications) {
       if (!Array.isArray(applications) || !applications.length || applications.length > 100 || applications.some(item => !/^[a-zA-Z0-9_-]{1,100}$/.test(item?.id || ''))) throw new Error('Liste des candidatures invalide.')
       if (new Set(applications.map(item => item.id)).size !== applications.length) throw new Error('Candidatures en double.')
+      if (Date.now() - lastPurge > PURGE_INTERVAL) await this.purgeTrackers().catch(() => {})
       return change(data => applications.map(application => {
         let token
         do { token = randomBytes(24).toString('base64url') } while (data.trackers[token])
-        data.trackers[token] = { createdAt:Date.now(), openedAt:null, opens:0 }
+        data.trackers[token] = { createdAt:Date.now(), openedAt:null, lastOpenedAt:null, opens:0 }
         return { applicationId:application.id, token }
       }))
     },
     async trackerStatuses(tokens) {
       const data = await state()
-      return tokens.filter(token => typeof token === 'string' && /^[a-zA-Z0-9_-]{32}$/.test(token) && data.trackers[token])
-        .map(token => ({ token, openedAt:data.trackers[token].openedAt, opens:data.trackers[token].opens }))
+      const cutoff = Date.now() - TRACKER_RETENTION_MS
+      return [...new Set(tokens)].filter(token => validToken(token) && Object.hasOwn(data.trackers, token) && data.trackers[token].createdAt > cutoff)
+        .map(token => ({ token, openedAt:data.trackers[token].openedAt, lastOpenedAt:data.trackers[token].lastOpenedAt ?? data.trackers[token].openedAt, opens:data.trackers[token].opens }))
     },
     async trackOpen(token) {
-      if (typeof token !== 'string' || !/^[a-zA-Z0-9_-]{32}$/.test(token)) return false
+      if (!validToken(token)) return false
+      const data = await state()
+      // Unknown or expired tokens change nothing and cost no database write.
+      if (!Object.hasOwn(data.trackers, token) || !(data.trackers[token].createdAt > Date.now() - TRACKER_RETENTION_MS)) return false
       return change(data => {
         const record = data.trackers[token]
         if (!record) return false
-        record.opens++
-        record.openedAt ||= new Date().toISOString()
+        const now = new Date().toISOString()
+        record.opens = (record.opens || 0) + 1
+        record.openedAt ||= now
+        record.lastOpenedAt = now
         return true
       })
     },

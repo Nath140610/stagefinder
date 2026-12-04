@@ -219,6 +219,6 @@ export async function refreshOpenStatuses(applications) {
   const trackers = await getTrackerStatuses(applications)
   return applications.map(application => {
     const tracker = trackers.get(application.trackingToken)
-    return { ...application, seenAt:application.seenAt || tracker?.openedAt || null, opens:Math.max(application.opens || 0, tracker?.opens || 0) }
+    return { ...application, seenAt:application.seenAt || tracker?.openedAt || null, lastSeenAt:tracker?.lastOpenedAt || application.lastSeenAt || application.seenAt || tracker?.openedAt || null, opens:Math.max(application.opens || 0, tracker?.opens || 0) }
   })
 }

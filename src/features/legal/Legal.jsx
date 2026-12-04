@@ -65,12 +65,12 @@ function Privacy() {
     <ul>
       <li><b>Statistiques de visite</b> : identifiant aléatoire d’onglet, étapes atteintes, lien de partage utilisé. Finalité : mesure d’audience. Conservation : 13 mois.</li>
       <li><b>Commandes</b> : identifiant de session Stripe, montant, nombre d’entreprises, dates, version des conditions acceptées. Finalité : exécution du contrat et obligations comptables. Conservation : 10 ans.</li>
-      <li><b>Image de suivi</b> : jeton aléatoire, date et nombre de chargements, sans nom ni adresse e-mail. Finalité : indiquer une ouverture possible dans ton tableau de bord. Conservation : 13 mois.</li>
+      <li><b>Image de suivi</b> : jeton aléatoire, dates du premier et du dernier chargement et nombre de chargements, sans nom, adresse e-mail ni adresse IP. Finalité : indiquer une ouverture possible dans ton tableau de bord. Conservation : 6 mois.</li>
       <li><b>Recherche</b> : zone, critères et nom des entreprises, transmis pour trouver leurs coordonnées publiques.</li>
     </ul>
     <p>Le serveur limite le nombre de requêtes à l’aide de ton adresse IP, gardée en mémoire quelques minutes.</p>
     <h2>Image de suivi dans les e-mails</h2>
-    <p>Sur le site public, chaque candidature contient une image invisible et, en bas du message, une ligne qui informe l’entreprise de l’utilisation de Stage Finder et de cette image. Son chargement signale une ouverture possible, sans preuve de lecture. Un destinataire peut bloquer les images de sa messagerie, ou demander des informations et s’opposer en écrivant à {fill(legalInfo.email)}.</p>
+    <p>Sur le site public, chaque candidature contient une image invisible et, en bas du message, une ligne qui informe l’entreprise de l’utilisation de Stage Finder et de cette image. Son chargement signale une ouverture possible, sans preuve de lecture : certaines messageries ou filtres de sécurité chargent les images automatiquement. L’adresse IP qui charge l’image n’est pas enregistrée ; elle reste une minute en mémoire pour ne pas compter deux fois le même chargement. Un destinataire peut bloquer les images de sa messagerie, ou demander des informations et s’opposer en écrivant à {fill(legalInfo.email)}.</p>
     <h2>Prestataires</h2>
     <p>Render (hébergement), Supabase (base de données), Stripe (paiement), Google (connexion et envoi), Brave Search (recherche de sites), Annuaire des Entreprises, API Découpage administratif et services OpenStreetMap (recherche et carte). Certains sont situés hors de l’Union européenne, notamment aux États-Unis, et peuvent y traiter des données dans le cadre des garanties prévues par le RGPD.</p>
     <h2>Cookies et stockage local</h2>

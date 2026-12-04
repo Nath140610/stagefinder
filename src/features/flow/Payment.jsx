@@ -31,6 +31,12 @@ export default function Payment({ s, d }) {
     endpoint('/api/payment/config').then(result => { setConfigured(result.configured); setMode(result.mode); setTermsVersion(result.termsVersion) }).catch(() => { setConfigured(false); setError('Le service de paiement ne répond pas.') })
   }, [])
   useEffect(() => {
+    // The browser's Back button from Stripe can bring this page back from its cache, still "busy".
+    const shown = event => { if (event.persisted) { creating.current = false; setBusy(false) } }
+    window.addEventListener('pageshow', shown)
+    return () => window.removeEventListener('pageshow', shown)
+  }, [])
+  useEffect(() => {
     if (!payment?.sessionId || payment.status === 'paid') return
     let mounted = true
     const verify = async () => {
@@ -55,13 +61,11 @@ export default function Payment({ s, d }) {
     window.addEventListener('focus', verify)
     return () => { mounted = false; clearInterval(timer); window.removeEventListener('focus', verify) }
   }, [payment?.sessionId, payment?.status, key])
+  // Stripe opens in this tab: its success and cancel addresses bring the buyer
+  // back here, where the order saved below is restored at this step.
   const checkout = async () => {
     if (!count || creating.current || !configured || !allAccepted || sellingClosed) return
     creating.current = true
-    const popup = window.open('about:blank', '_blank')
-    if (!popup) { creating.current = false; setError('Autorise les fenêtres de ce site pour ouvrir Stripe.'); return }
-    popup.opener = null
-    popup.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Stripe</title><p style="font:18px system-ui;padding:40px">Ouverture du paiement Stripe…</p></html>')
     setBusy(true); setError('')
     try {
       const nonce = [...crypto.getRandomValues(new Uint8Array(24))].map(byte => byte.toString(16).padStart(2, '0')).join('')
@@ -69,9 +73,8 @@ export default function Payment({ s, d }) {
       const details = { sessionId:result.sessionId, url:result.url, nonce, selectionKey:key, status:'checkout' }
       sessionStorage.setItem(draftKey, JSON.stringify({ profile:s.profile, location:s.location, companies:s.companies, selected:s.selected, payment:details, savedAt:Date.now() }))
       d({ type:'put', key:'payment', value:details })
-      popup.location.href = result.url
-    } catch (reason) { popup.close(); setError(reason.message) }
-    finally { creating.current = false; setBusy(false) }
+      window.location.assign(result.url)
+    } catch (reason) { setError(reason.message); creating.current = false; setBusy(false) }
   }
   const cancel = async () => {
     if (!payment) return d({ type:'back' })
@@ -85,10 +88,7 @@ export default function Payment({ s, d }) {
     } catch (reason) { setError(reason.message) }
     finally { setBusy(false) }
   }
-  const reopen = () => {
-    const popup = window.open(payment.url, '_blank')
-    if (!popup) setError('Autorise les fenêtres de ce site pour rouvrir Stripe.')
-  }
+  const reopen = () => { setBusy(true); window.location.assign(payment.url) }
   return <div className="payment stripe-payment">
     <span className="eyebrow">Avant la connexion Google</span>
     <h2>Prêt à passer à l’action ?</h2>
@@ -108,8 +108,10 @@ export default function Payment({ s, d }) {
         </ul>
         {Object.entries(CONSENTS).map(([name, label]) => <label key={name} className="consent-row"><input type="checkbox" checked={Boolean(accepted[name])} onChange={event => setAccepted(current => ({ ...current, [name]:event.target.checked }))} /><span>{label}</span></label>)}
       </div>}
+      {payment && payment.status !== 'paid' && s.checkoutReturn === 'cancelled' && <p className="notice" role="status">Paiement annulé : aucun montant n’a été débité. Tu peux reprendre le paiement ou modifier ta sélection.</p>}
+      {payment && payment.status !== 'paid' && s.checkoutReturn === 'success' && !error && <p className="notice" role="status">Vérification du paiement auprès de Stripe…</p>}
       {error && <p className="auth-error" role="alert">{error}</p>}
-      {payment?.status === 'paid' ? <><p className="success-message">Paiement confirmé directement auprès de Stripe.</p><Button onClick={() => !s.cv || !s.letter ? d({ type:'goto', step:3 }) : d({ type:'next' })}>{!s.cv || !s.letter ? 'Réajouter CV et lettre pour continuer' : 'Continuer vers Google ↗'}</Button></> : <><Button disabled={configured !== true || busy || !count || sellingClosed || (!payment && !allAccepted)} onClick={payment?.url ? reopen : checkout}>{busy ? 'Ouverture de Stripe…' : payment ? 'Rouvrir la page Stripe' : `Commander avec obligation de paiement (${euro(200 + 50 * count)}) ↗`}</Button>{payment && <p className="helper-text">Après le paiement, reviens ici. La confirmation se fait automatiquement. Garde cet onglet ouvert.</p>}</>}
+      {payment?.status === 'paid' ? <><p className="success-message">Paiement confirmé directement auprès de Stripe.</p><Button onClick={() => !s.cv || !s.letter ? d({ type:'goto', step:3 }) : d({ type:'next' })}>{!s.cv || !s.letter ? 'Réajouter CV et lettre pour continuer' : 'Continuer vers Google ↗'}</Button></> : <><Button disabled={configured !== true || busy || !count || sellingClosed || (!payment && !allAccepted)} onClick={payment?.url ? reopen : checkout}>{busy ? 'Ouverture de Stripe…' : payment ? 'Reprendre le paiement Stripe' : `Commander avec obligation de paiement (${euro(200 + 50 * count)})`}</Button><p className="helper-text">Stripe s’ouvre dans cet onglet, puis te ramène ici automatiquement. Tes documents PDF seront à ajouter de nouveau après le paiement.</p></>}
     </div><Button variant="ghost" disabled={busy} onClick={cancel}>{payment?.status === 'checkout' ? 'Annuler ce paiement et modifier la sélection' : 'Retour au récapitulatif'}</Button>
   </div>
 }

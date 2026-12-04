@@ -1,5 +1,5 @@
-import { useEffect, useReducer } from 'react'
-import { reducer, initial } from './state/flow.js'
+import { useEffect, useReducer, useState } from 'react'
+import { reducer, initial, readCheckoutReturn, restoreAfterCheckout } from './state/flow.js'
 import Landing from './features/landing/Landing.jsx'
 import Flow from './features/flow/Flow.jsx'
 import { restoreCheckoutDraft } from './features/flow/Payment.jsx'
@@ -10,12 +10,16 @@ export default function App() {
   const [s, d] = useReducer(reducer, initial)
   const path = window.location.pathname.toLowerCase().replace(/\/+$/, '')
   const isAdmin = path === '/admin', isLegal = Boolean(LEGAL_PATHS[path])
+  // Read once: the address is cleaned below, and effects may run twice in development.
+  const [checkoutReturn] = useState(() => isAdmin || isLegal ? null : readCheckoutReturn(window.location.search))
   useEffect(() => {
     if (isAdmin || isLegal) return
-    const draft = restoreCheckoutDraft()
+    // Back from Stripe: drop ?checkout=… (and /payment-return) so a reload starts clean.
+    if (checkoutReturn || path === '/payment-return') window.history.replaceState(null, '', '/')
+    const draft = restoreAfterCheckout(restoreCheckoutDraft(), checkoutReturn)
     if (draft) d({ type:'restore', value:draft })
     trackEvent('visit')
-  }, [isAdmin, isLegal])
+  }, [isAdmin, isLegal, checkoutReturn])
   useEffect(() => {
     if (isAdmin || s.view !== 'flow') return
     trackEvent('flow_started')

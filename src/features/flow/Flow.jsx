@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import Logo from '../../components/Logo.jsx'
 import { Button } from '../../components/ui.jsx'
 import { STEPS } from '../../state/flow.js'
@@ -8,6 +9,8 @@ import Dashboard from '../dashboard/Dashboard.jsx'
 
 export default function Flow({ s, d }) {
   const id = STEPS[s.step], p = { s, d }
+  // Each step starts at its heading, not where the previous step was scrolled to under the sticky header.
+  useEffect(() => { window.scrollTo({ top:0, behavior:'instant' }) }, [id])
   const profileComplete = Boolean(
     s.profile.name.trim() && s.profile.level.trim() && s.profile.domain &&
     s.profile.start && s.profile.end && s.profile.end >= s.profile.start &&

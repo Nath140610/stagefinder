@@ -2,7 +2,9 @@ const PAGE_SIZE = 1000
 const TIMEOUT_MS = 8000
 // The retention announced in the privacy policy. Orders are kept for accounting.
 const RETENTION_MS = 13 * 30.44 * 24 * 3600 * 1000
-const EXPIRING = { visits:'visited_at', flows:'first_seen', trackers:'created_at' }
+// Open signals only help to follow up an application: they are kept for 6 months.
+export const TRACKER_RETENTION_MS = 6 * 30.44 * 24 * 3600 * 1000
+const EXPIRING = { visits:['visited_at', RETENTION_MS], flows:['first_seen', RETENTION_MS], trackers:['created_at', TRACKER_RETENTION_MS] }
 
 const time = {
   write:value => value == null ? null : new Date(value).toISOString(),
@@ -16,8 +18,10 @@ const COLLECTIONS = {
   flows:{ table:'flows', key:'id', columns:{ firstSeen:['first_seen', time], startedAt:['started_at', time], completedAt:['completed_at', time], paymentViewedAt:['payment_viewed_at', time], paidAt:['paid_at', time], cancelledAt:['cancelled_at', time], referrals:['referrals', plain] } },
   links:{ table:'links', key:'code', columns:{ label:['label', plain], visits:['visits', plain], createdAt:['created_at', time] } },
   checkouts:{ table:'checkouts', key:'session_id', columns:{ amount:['amount_cents', plain], count:['company_count', plain], mode:['mode', plain], flowId:['flow_id', nullable], createdAt:['created_at', time], paidAt:['paid_at', time], cancelledAt:['cancelled_at', time], checkedAt:['checked_at', time] } },
-  trackers:{ table:'trackers', key:'token', columns:{ createdAt:['created_at', time], openedAt:['opened_at', nullable], opens:['opens', plain] } }
+  trackers:{ table:'trackers', key:'token', columns:{ createdAt:['created_at', time], openedAt:['opened_at', nullable], lastOpenedAt:['last_opened_at', nullable], opens:['opens', plain] } }
 }
+// Columns added after the first schema: a database not yet migrated keeps working without them.
+const OPTIONAL_COLUMNS = { trackers:['last_opened_at'] }
 
 function toRow(collection, key, record) {
   const { key:keyColumn, columns } = COLLECTIONS[collection], row = { [keyColumn]:key }
@@ -47,15 +51,16 @@ export function createSupabaseBackend(url = process.env.SUPABASE_URL, key = proc
     if (!response.ok) throw new Error(`Supabase ${path.split('?')[0]} : ${response.status} ${(await response.text()).slice(0, 200)}`)
     return response
   }
-  const saved = new Map()
+  const saved = new Map(), missingColumns = new Set()
+  const withoutMissing = (collection, row) => {
+    for (const column of OPTIONAL_COLUMNS[collection] || []) if (missingColumns.has(`${collection}.${column}`)) delete row[column]
+    return row
+  }
   const remember = (collection, id, value) => saved.set(`${collection}:${id}`, JSON.stringify(value))
   return {
     name:'Supabase',
     async load() {
-      const cutoff = new Date(Date.now() - RETENTION_MS).toISOString()
-      for (const [table, column] of Object.entries(EXPIRING)) {
-        await request(`${table}?${column}=lt.${cutoff}`, { method:'DELETE', headers:{ prefer:'return=minimal' } }).catch(error => console.error(`Purge impossible : ${error.message}`))
-      }
+      for (const table of Object.keys(EXPIRING)) await this.purge(table)
       const data = {}
       for (const collection of ['visits', ...Object.keys(COLLECTIONS)]) {
         data[collection] = {}
@@ -78,10 +83,25 @@ export function createSupabaseBackend(url = process.env.SUPABASE_URL, key = proc
       for (const collection of ['visits', ...Object.keys(COLLECTIONS)]) {
         const changed = Object.entries(data[collection]).filter(([id, value]) => saved.get(`${collection}:${id}`) !== JSON.stringify(value))
         if (!changed.length) continue
-        const body = JSON.stringify(changed.map(([id, value]) => rowsFor(collection, id, value)))
-        await request(`${tableName(collection)}?on_conflict=${keyColumn(collection)}`, { method:'POST', headers:{ 'content-type':'application/json', prefer:'resolution=merge-duplicates,return=minimal' }, body })
+        const write = () => request(`${tableName(collection)}?on_conflict=${keyColumn(collection)}`, { method:'POST', headers:{ 'content-type':'application/json', prefer:'resolution=merge-duplicates,return=minimal' },
+          body:JSON.stringify(changed.map(([id, value]) => withoutMissing(collection, rowsFor(collection, id, value)))) })
+        try { await write() }
+        catch (error) {
+          const column = (OPTIONAL_COLUMNS[collection] || []).find(name => error.message.includes(`'${name}'`) && !missingColumns.has(`${collection}.${name}`))
+          if (!column) throw error
+          console.error(`Colonne ${tableName(collection)}.${column} absente : exécute supabase/schema.sql pour la créer.`)
+          missingColumns.add(`${collection}.${column}`)
+          await write()
+        }
         for (const [id, value] of changed) remember(collection, id, value)
       }
+    },
+    // Erases rows older than their announced retention. Called at start-up and regularly while running.
+    async purge(collection, ids = []) {
+      const [column, retention] = EXPIRING[collection]
+      const cutoff = new Date(Date.now() - retention).toISOString()
+      await request(`${tableName(collection)}?${column}=lt.${cutoff}`, { method:'DELETE', headers:{ prefer:'return=minimal' } }).catch(error => console.error(`Purge impossible : ${error.message}`))
+      for (const id of ids) saved.delete(`${collection}:${id}`)
     }
   }
 }

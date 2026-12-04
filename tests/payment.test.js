@@ -46,7 +46,8 @@ test('checkout price comes from validated IDs, not a client supplied amount', as
   assert.equal(params.get('allowed_payment_method_types[0]'), 'card')
   assert.equal(params.get('payment_method_types[0]'), null)
   assert.equal(params.get('metadata[count]'), '3')
-  assert.equal(params.get('success_url'), 'http://localhost:3000/payment-return?session_id={CHECKOUT_SESSION_ID}')
+  assert.equal(params.get('success_url'), 'http://localhost:3000/?checkout=success&session_id={CHECKOUT_SESSION_ID}')
+  assert.equal(params.get('cancel_url'), 'http://localhost:3000/?checkout=cancelled')
   assert.ok(!String(params).includes('sk_test_fake'))
 })
 test('no checkout without every consent for the current terms', async () => {

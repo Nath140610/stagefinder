@@ -1,14 +1,31 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Logo from '../../components/Logo.jsx'
 import { Button, Icon } from '../../components/ui.jsx'
 import Constellation from './Constellation.jsx'
 import { FREE_MODE } from '../../state/flow.js'
+import { fetchPublicReviews } from '../../services/review.js'
 
 const STEPS = [
   ['01', 'Pose ton épingle', 'Ton domaine, ta ville, ton rayon. On part de ce qui compte pour toi.'],
   ['02', 'Repère les bons spots', 'Des entreprises réelles, leur activité, leur distance et les contacts publiés.'],
   ['03', 'Passe à l’action', 'Choisis tes pistes, prépare ton message et garde la main sur chaque candidature.']
 ]
+
+const Stars = ({ value }) => <span className="stars" role="img" aria-label={`${value} sur 5`}>{'★'.repeat(Math.round(value))}<span className="off">{'★'.repeat(5 - Math.round(value))}</span></span>
+const day = value => new Intl.DateTimeFormat('fr-FR', { dateStyle:'long' }).format(new Date(value))
+
+// Shown only when at least one author agreed to it. Every agreed review counts, good or bad.
+function Reviews() {
+  const [data, setData] = useState(null)
+  useEffect(() => { let alive = true; fetchPublicReviews().then(value => { if (alive) setData(value) }).catch(() => {}); return () => { alive = false } }, [])
+  if (!data?.count) return null
+  return <section className="reviews-section" id="avis" aria-labelledby="avis-titre">
+    <div className="reviews-head"><div className="section-intro"><span className="eyebrow">Avis des utilisateurs</span><h2 id="avis-titre">Ce qu’ils en disent</h2></div>
+      <div className="reviews-score"><strong>{data.average.toFixed(1).replace('.', ',')}</strong><div><Stars value={data.average} /><span className="count">{data.count} avis</span></div></div></div>
+    <ul className="reviews-grid">{data.items.map(item => <li key={`${item.createdAt}-${item.comment.slice(0, 16)}`}><Stars value={item.rating} /><p>{item.comment}</p><small>Avis du {day(item.createdAt)}</small></li>)}</ul>
+    <p className="reviews-disclosure">Avis laissés après l’envoi de candidatures, en contrepartie de l’utilisation gratuite du service pendant le lancement. Seuls les avis dont l’auteur a accepté l’affichage apparaissent, tous, positifs comme négatifs, du plus récent au plus ancien et sans modification. Ils ne font pas l’objet d’une vérification de l’identité ou de l’utilisation ; un avis peut être retiré s’il est injurieux ou contient des données personnelles. La note moyenne porte sur l’ensemble des avis affichables des 24 derniers mois.</p>
+  </section>
+}
 
 export default function Landing({ onStart }) {
   const [privacy, setPrivacy] = useState(false)
@@ -29,6 +46,7 @@ export default function Landing({ onStart }) {
           <div className="section-intro"><span className="eyebrow">Comment ça marche</span><h2>Trois étapes, un vrai point de départ</h2></div>
           <div className="how-grid">{STEPS.map(([number, title, text]) => <article key={number}><span>{number}</span><h3>{title}</h3><p>{text}</p></article>)}</div>
         </section>
+        <Reviews />
         <section className="closing-cta"><div><h2>Ton stage ne va pas se trouver tout seul</h2><p>Mais tu n’es plus tout seul pour le chercher.</p></div><Button onClick={() => onStart()}>Allez, on s’y met <Icon name="arrow" /></Button></section>
       </main>
       <footer className="site-footer"><Logo /><span>Des pistes locales. Un départ qui compte.</span><button onClick={() => setPrivacy(!privacy)} aria-expanded={privacy}>Données et confidentialité</button><a href="/mentions-legales">Mentions légales</a><a href="/cgv">CGV</a><a href="/confidentialite">Confidentialité</a></footer>

@@ -75,3 +75,5 @@ alter table public.reviews enable row level security;
 revoke all on public.reviews from anon, authenticated;
 grant select, insert, delete on public.reviews to service_role;
 grant usage, select on sequence public.reviews_id_seq to service_role;
+-- Affichage public : seulement les avis dont l'auteur a coché l'accord. Ajout sans risque.
+alter table public.reviews add column if not exists publishable boolean not null default false;

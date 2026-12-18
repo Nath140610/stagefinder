@@ -3,7 +3,7 @@ import { readFile, writeFile, rename, mkdir } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { clientAddress } from './clientAddress.js'
 import { createSupabaseBackend, supabaseConfigured, TRACKER_RETENTION_MS } from './database.js'
-import { reviews, reviewSummary, validReview } from './reviews.js'
+import { publicReviews, reviews, reviewSummary, validReview } from './reviews.js'
 
 const SESSION_COOKIE = 'sf_admin'
 const REF_COOKIE = 'sf_ref'
@@ -225,6 +225,11 @@ export async function analyticsApi(request, response, pathname, reconcile = asyn
       if (input.type === 'visit') response.setHeader('Set-Cookie', `${REF_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secureCookie(request)}`)
       return json(response, 200, result)
     } catch { return json(response, 400, { error:'Événement invalide.' }) }
+  }
+  if (pathname === '/api/reviews') {
+    if (request.method !== 'GET') return json(response, 405, { error:'Méthode non autorisée.' })
+    try { return json(response, 200, await publicReviews()) }
+    catch (error) { console.error(`Avis publics indisponibles : ${error.message}`); return json(response, 200, { count:0, average:null, items:[] }) }
   }
   if (pathname === '/api/review') {
     if (request.method !== 'POST') return json(response, 405, { error:'Méthode non autorisée.' })

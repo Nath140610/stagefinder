@@ -160,7 +160,7 @@ export function Success({ s, d, onNext }) {
       {!pending.length && !complete && <p>Aucune adresse e-mail publique parmi les entreprises sélectionnées. Consulte leurs sites ou leurs fiches ci-dessous.</p>}
       <small>Garde cet onglet ouvert jusqu’à la fin. Les envois confirmés ne sont pas répétés lors d’une reprise.</small>
     </div>
-    {reviewPending && !sending && <Review sent={s.applications.length} title="Dernière étape : ton avis" intro="Tes candidatures sont parties. Le service est gratuit en échange d’un avis honnête, positif ou négatif : il nous aide à améliorer Stage Finder et n’est pas publié avec ton nom." onDone={() => { setReviewPending(false); setStatus('Merci pour ton avis !') }} />}
+    {reviewPending && !sending && <Review sent={s.applications.length} title="Dernière étape : ton avis" intro="Tes candidatures sont parties. Le service est gratuit en échange d’un avis honnête, positif ou négatif : il nous aide à améliorer Stage Finder et n’est jamais affiché avec ton nom." onDone={() => { setReviewPending(false); setStatus('Merci pour ton avis !') }} />}
     <Button variant="ghost" disabled={sending || issue?.uncertain} onClick={() => d({ type:'goto', step:STEPS.indexOf('email') })}>Changer de compte ou revenir</Button>
     <Button variant="ghost" disabled={sending || issue?.uncertain} onClick={() => d({ type:'put', key:'emailProvider', value:'manual' })}>Contacter mes autres pistes manuellement</Button>
     <Button variant="ghost" disabled={sending || issue?.uncertain || reviewPending} onClick={onNext}>{reviewPending ? 'Laisse ton avis pour voir tes candidatures' : 'Voir mes candidatures envoyées'}</Button>

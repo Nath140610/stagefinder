@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react'
 
 // A city seen at night: a sphere of points, a few of them green like the
 // companies Stage Finder finds. Points near the cursor move aside and link up.
-const LIGHT = '223,231,240', MINT = '126,224,161'
+// Night: pale points that add up. Day: graphite points on white, brand green for companies.
+const PALETTES = { dark:{ light:'223,231,240', mint:'48,209,88', blend:'lighter' }, light:{ light:'60,60,67', mint:'23,117,56', blend:'source-over' } }
 const LINK_RADIUS = 150, LINK_DISTANCE = 52, PUSH = 28
 
 export default function Constellation() {
@@ -11,6 +12,9 @@ export default function Constellation() {
     const canvas = ref.current
     const ctx = canvas.getContext('2d')
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const scheme = window.matchMedia('(prefers-color-scheme: dark)')
+    let palette = scheme.matches ? PALETTES.dark : PALETTES.light
+    const recolor = () => { palette = scheme.matches ? PALETTES.dark : PALETTES.light; if (still) draw() }
     let width = 0, height = 0, frame = 0, time = 0, fade = still ? 1 : 0, visible = true
     let points = [], stars = []
     const pointer = { x: -9999, y: -9999, tiltX: 0, tiltY: 0, smoothX: 0, smoothY: 0 }
@@ -57,7 +61,8 @@ export default function Constellation() {
       pointer.smoothX += (pointer.tiltX - pointer.smoothX) * 0.04
       pointer.smoothY += (pointer.tiltY - pointer.smoothY) * 0.04
       ctx.clearRect(0, 0, width, height)
-      ctx.globalCompositeOperation = 'lighter'
+      const LIGHT = palette.light, MINT = palette.mint
+      ctx.globalCompositeOperation = palette.blend
       const { cx, cy, radius } = layout()
       const turn = time * 0.0014 + pointer.smoothX * 0.7, tilt = -0.32 + pointer.smoothY * 0.45
       const cosY = Math.cos(turn), sinY = Math.sin(turn), cosX = Math.cos(tilt), sinX = Math.sin(tilt)
@@ -132,11 +137,13 @@ export default function Constellation() {
     const resizer = new ResizeObserver(resize); resizer.observe(canvas)
     const watcher = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting }); watcher.observe(canvas)
     window.addEventListener('pointermove', move, { passive: true })
+    scheme.addEventListener('change', recolor)
     document.documentElement.addEventListener('pointerleave', leave)
     if (!still) frame = requestAnimationFrame(loop)
     return () => {
       cancelAnimationFrame(frame); resizer.disconnect(); watcher.disconnect()
       window.removeEventListener('pointermove', move)
+      scheme.removeEventListener('change', recolor)
       document.documentElement.removeEventListener('pointerleave', leave)
     }
   }, [])

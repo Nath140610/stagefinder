@@ -28,7 +28,7 @@ function Mentions() {
 function Terms() {
   return <>
     <h1>Conditions générales de vente</h1>
-    {FREE_MODE && <p className="notice"><b>Phase de lancement :</b> le service est actuellement gratuit et aucune commande payante n’est possible. En échange, l’utilisateur s’engage à laisser un avis honnête, positif ou négatif, après l’envoi de ses candidatures ; cet avis n’est pas publié avec son nom. Les conditions ci-dessous s’appliqueront à l’ouverture des commandes payantes.</p>}
+    {FREE_MODE && <p className="notice"><b>Phase de lancement :</b> le service est actuellement gratuit et aucune commande payante n’est possible. En échange, l’utilisateur s’engage à laisser un avis honnête, positif ou négatif, après l’envoi de ses candidatures ; cet avis n’est jamais affiché avec son nom, et il n’apparaît sur la page d’accueil que si l’utilisateur l’accepte. Les conditions ci-dessous s’appliqueront à l’ouverture des commandes payantes.</p>}
     <h2>1. Vendeur et objet</h2>
     <p>Le service Stage Finder est vendu par {fill(legalInfo.name)}, dont les coordonnées figurent dans les <a href="/mentions-legales">mentions légales</a>. La recherche d’entreprises est gratuite. Le service payant permet d’envoyer automatiquement, depuis le compte Gmail du client, un e-mail personnalisé avec son CV et sa lettre à chaque entreprise sélectionnée.</p>
     <h2>2. Prix et paiement</h2>
@@ -68,7 +68,7 @@ function Privacy() {
       <li><b>Statistiques de visite</b> : identifiant aléatoire d’onglet, étapes atteintes, lien de partage utilisé. Finalité : mesure d’audience. Conservation : 13 mois.</li>
       <li><b>Commandes</b> : identifiant de session Stripe, montant, nombre d’entreprises, dates, version des conditions acceptées. Finalité : exécution du contrat et obligations comptables. Conservation : 10 ans.</li>
       <li><b>Image de suivi</b> : jeton aléatoire, dates du premier et du dernier chargement et nombre de chargements, sans nom, adresse e-mail ni adresse IP. Finalité : indiquer une ouverture possible dans ton tableau de bord. Conservation : 6 mois.</li>
-      <li><b>Avis</b> : note, commentaire et nombre de candidatures envoyées, sans nom ni adresse e-mail. Finalité : contrepartie de la gratuité pendant le lancement et amélioration du service ; les avis ne sont pas publiés. Conservation : 24 mois. N’écris pas d’informations personnelles dans ton commentaire.</li>
+      <li><b>Avis</b> : note, commentaire et nombre de candidatures envoyées, sans nom ni adresse e-mail. Finalité : contrepartie de la gratuité pendant le lancement et amélioration du service. Si tu l’acceptes en cochant la case prévue, ta note, ton commentaire et la date sont affichés sur la page d’accueil, sans ton nom ; tu peux retirer cet accord à tout moment en écrivant à {fill(legalInfo.email)}. Conservation : 24 mois. N’écris pas d’informations personnelles dans ton commentaire.</li>
       <li><b>Recherche</b> : zone, critères et nom des entreprises, transmis pour trouver leurs coordonnées publiques.</li>
     </ul>
     <p>Le serveur limite le nombre de requêtes à l’aide de ton adresse IP, gardée en mémoire quelques minutes.</p>

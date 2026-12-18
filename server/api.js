@@ -18,7 +18,7 @@ export async function api(request, response, next) {
     response.writeHead(200, { 'content-type': 'application/json' })
     return response.end(JSON.stringify({ status: 'ok' }))
   }
-  if (pathname === '/api/analytics/event' || pathname === '/api/review' || pathname.startsWith('/api/admin/')) return analyticsApi(request, response, pathname, reconcilePayments)
+  if (pathname === '/api/analytics/event' || pathname === '/api/review' || pathname === '/api/reviews' || pathname.startsWith('/api/admin/')) return analyticsApi(request, response, pathname, reconcilePayments)
   if (pathname.startsWith('/api/tracking/')) return handleTracking(request, response, pathname)
   if (pathname !== '/api/find-emails' && !pathname.startsWith('/api/payment/')) return reject(response, 404, 'Service introuvable')
   const origin = request.headers.origin

@@ -27,7 +27,7 @@ test('a review needs a 1-5 rating and a real comment', () => {
   assert.throws(() => validReview({ rating:0, comment:'Très utile pour moi' }), /note/)
   assert.throws(() => validReview({ rating:6, comment:'Très utile pour moi' }), /note/)
   assert.throws(() => validReview({ rating:4, comment:'bof' }), /commentaire/)
-  assert.deepEqual(validReview({ rating:'2', comment:'  Trop peu de résultats  ', sent:'3' }), { rating:2, comment:'Trop peu de résultats', sent:3 })
+  assert.deepEqual(validReview({ rating:'2', comment:'  Trop peu de résultats  ', sent:'3' }), { rating:2, comment:'Trop peu de résultats', sent:3, publishable:false })
 })
 test('reviews are stored and listed newest first', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'sf-reviews-'))

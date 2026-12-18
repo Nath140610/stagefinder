@@ -1,4 +1,5 @@
 import Logo from '../../components/Logo.jsx'
+import { FREE_MODE } from '../../state/flow.js'
 
 const env = import.meta.env
 export const legalInfo = {
@@ -27,6 +28,7 @@ function Mentions() {
 function Terms() {
   return <>
     <h1>Conditions générales de vente</h1>
+    {FREE_MODE && <p className="notice"><b>Phase de lancement :</b> le service est actuellement gratuit et aucune commande payante n’est possible. En échange, l’utilisateur s’engage à laisser un avis honnête, positif ou négatif, après l’envoi de ses candidatures ; cet avis n’est pas publié avec son nom. Les conditions ci-dessous s’appliqueront à l’ouverture des commandes payantes.</p>}
     <h2>1. Vendeur et objet</h2>
     <p>Le service Stage Finder est vendu par {fill(legalInfo.name)}, dont les coordonnées figurent dans les <a href="/mentions-legales">mentions légales</a>. La recherche d’entreprises est gratuite. Le service payant permet d’envoyer automatiquement, depuis le compte Gmail du client, un e-mail personnalisé avec son CV et sa lettre à chaque entreprise sélectionnée.</p>
     <h2>2. Prix et paiement</h2>
@@ -66,6 +68,7 @@ function Privacy() {
       <li><b>Statistiques de visite</b> : identifiant aléatoire d’onglet, étapes atteintes, lien de partage utilisé. Finalité : mesure d’audience. Conservation : 13 mois.</li>
       <li><b>Commandes</b> : identifiant de session Stripe, montant, nombre d’entreprises, dates, version des conditions acceptées. Finalité : exécution du contrat et obligations comptables. Conservation : 10 ans.</li>
       <li><b>Image de suivi</b> : jeton aléatoire, dates du premier et du dernier chargement et nombre de chargements, sans nom, adresse e-mail ni adresse IP. Finalité : indiquer une ouverture possible dans ton tableau de bord. Conservation : 6 mois.</li>
+      <li><b>Avis</b> : note, commentaire et nombre de candidatures envoyées, sans nom ni adresse e-mail. Finalité : contrepartie de la gratuité pendant le lancement et amélioration du service ; les avis ne sont pas publiés. Conservation : 24 mois. N’écris pas d’informations personnelles dans ton commentaire.</li>
       <li><b>Recherche</b> : zone, critères et nom des entreprises, transmis pour trouver leurs coordonnées publiques.</li>
     </ul>
     <p>Le serveur limite le nombre de requêtes à l’aide de ton adresse IP, gardée en mémoire quelques minutes.</p>
@@ -74,10 +77,10 @@ function Privacy() {
     <h2>Prestataires</h2>
     <p>Render (hébergement), Supabase (base de données), Stripe (paiement), Google (connexion et envoi), Brave Search (recherche de sites), Annuaire des Entreprises, API Découpage administratif et services OpenStreetMap (recherche et carte). Certains sont situés hors de l’Union européenne, notamment aux États-Unis, et peuvent y traiter des données dans le cadre des garanties prévues par le RGPD.</p>
     <h2>Cookies et stockage local</h2>
-    <p>Le site utilise un cookie temporaire pour attribuer une visite à un lien de partage, un cookie de session pour l’administration et le stockage de l’onglet pour ta commande et les statistiques. Il ne charge aucun traceur publicitaire.</p>
+    <p>Le site utilise un cookie temporaire pour attribuer une visite à un lien de partage, un cookie de session pour l’administration et le stockage de l’onglet pour ta commande et les statistiques, et le stockage local du navigateur pour se souvenir qu’un avis reste à donner. Il ne charge aucun traceur publicitaire.</p>
     <h2>Tes droits</h2>
     <p>Tu peux demander l’accès, la rectification, l’effacement, la limitation ou t’opposer au traitement en écrivant à {fill(legalInfo.email)}. Tu peux aussi saisir la <a href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noreferrer">CNIL</a>. Tu peux retirer l’accès du site à ton compte depuis les <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">autorisations de ton compte Google</a>.</p>
-    <p><small>Version du 1er novembre 2026.</small></p>
+    <p><small>Version du 18 décembre 2026.</small></p>
   </>
 }
 

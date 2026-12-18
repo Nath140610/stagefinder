@@ -66,11 +66,24 @@ export function normaliseAnnuaire(company, site, center, radius, domain, keyword
   const employer = site.caractere_employeur === 'O', soleTrader = company.nature_juridique === '1000'
   return { id: `siret-${site.siret}`, companyId: company.siren, name, officialName: company.nom_complet, sector: domain, nafCode: code, location: site.libelle_commune || '', address: site.adresse || null, latitude: lat, longitude: lon, distance: Math.round(km * 10) / 10, website: null, email: null, phone: null, relevance: DOMAIN_PARENT[domain] ? `Activité NAF du secteur ${DOMAIN_PARENT[domain]}` : employer ? 'Établissement employeur · activité NAF' : 'Établissement actif · activité NAF', _score: 5 + (employer ? 2 : 0) + (['ETI','GE'].includes(company.categorie_entreprise) ? 1 : 0) - (soleTrader && !employer ? 2 : 0), source: 'annuaire', sourceUrl: `https://annuaire-entreprises.data.gouv.fr/etablissement/${site.siret}` }
 }
+const GENERIC_WORDS = new Set(['de','du','des','la','le','les','et','en','au','aux','sas','sarl','eurl','sasu','sa','sci','ste','societe','groupe','france','cabinet','agence','entreprise','etablissements','ets'])
+const nameWords = name => fold(name).split(' ').filter(word => (word.length > 1 || /\d/.test(word)) && !GENERIC_WORDS.has(word))
+// Two sources often spell one shop differently: "BOULANGERIE MARTIN SARL" and "Martin".
+export function sameName(a, b) {
+  const x = fold(a), y = fold(b)
+  if (x === y) return true
+  const [short, long] = x.length < y.length ? [x, y] : [y, x]
+  if (short.length >= 4 && (` ${long} `).includes(` ${short} `)) return true
+  const left = new Set(nameWords(a)), right = new Set(nameWords(b))
+  if (!left.size || !right.size) return false
+  const shared = [...left].filter(word => right.has(word)).length
+  return shared / new Set([...left, ...right]).size >= 0.6
+}
 export function dedupe(items) {
   const unique = []
   for (const item of items) {
     // Keep separate branches, even when they share a SIREN.
-    const previous = unique.find(row => row.id === item.id || (fold(row.name) === fold(item.name) && distance(row.latitude, row.longitude, item.latitude, item.longitude) < 0.08))
+    const previous = unique.find(row => row.id === item.id || (distance(row.latitude, row.longitude, item.latitude, item.longitude) < (fold(row.name) === fold(item.name) ? 0.08 : 0.15) && sameName(row.name, item.name)))
     if (!previous) unique.push({ ...item })
     else for (const key of ['email', 'website', 'phone', 'address']) previous[key] ||= item[key]
   }
@@ -88,16 +101,14 @@ async function annuaire(center, radius, domain, keyword) {
   }
   if (config.codes?.length) params.set('activite_principale', config.codes.join(','))
   else if (config.sections.length) params.set('section_activite_principale', config.sections.join(','))
-  const rows = []
-  for (let page = 1; page <= 3; page++) {
-    params.set('page', String(page))
-    const payload = await json(`https://recherche-entreprises.api.gouv.fr/${keyword ? 'search' : 'near_point'}?${params}`, 10000)
-    for (const company of payload.results || []) for (const site of company.matching_etablissements || []) {
-      const result = normaliseAnnuaire(company, site, center, radius, domain, keyword)
-      if (result) rows.push(result)
-    }
-    if ((payload.results || []).length < 25 || page >= payload.total_pages) break
-  }
+  const rows = [], url = page => { const query = new URLSearchParams(params); query.set('page', String(page)); return `https://recherche-entreprises.api.gouv.fr/${keyword ? 'search' : 'near_point'}?${query}` }
+  const read = payload => { for (const company of payload.results || []) for (const site of company.matching_etablissements || []) { const result = normaliseAnnuaire(company, site, center, radius, domain, keyword); if (result) rows.push(result) } }
+  const first = await json(url(1), 10000)
+  read(first)
+  // The first page says how many exist: the next ones are fetched together, not one after another.
+  const more = (first.results || []).length < 25 ? 0 : Math.min(2, Math.max(0, (Number(first.total_pages) || 1) - 1))
+  const pages = await Promise.allSettled(Array.from({ length:more }, (_, index) => json(url(index + 2), 10000)))
+  for (const page of pages) if (page.status === 'fulfilled') read(page.value)
   return rows
 }
 export function overpassQuery(center, radius, domain, keyword = '') {
@@ -107,20 +118,33 @@ export function overpassQuery(center, radius, domain, keyword = '') {
   const selector = domain === 'Autre' ? '[~"^(office|shop|craft|amenity)$"~"."]' : `[~"^(${categoryKeys.join('|')})$"~"^(${values})$",i]`
   return `[out:json][timeout:15];nwr(${around})["name"]${selector};out center tags 500;`
 }
+export const OVERPASS_ENDPOINTS = ['https://api-overpass.pikamap.fr/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
+// Starts the next mirror when the current one is slow or fails, and keeps the first valid answer.
+export function hedged(tasks, delay) {
+  return new Promise((resolve, reject) => {
+    let started = 0, failed = 0, done = false, lastError, timer
+    const launch = () => {
+      if (done || started >= tasks.length) return
+      const index = started++
+      clearTimeout(timer)
+      if (started < tasks.length) timer = setTimeout(launch, delay)
+      tasks[index]().then(value => { if (!done) { done = true; clearTimeout(timer); resolve(value) } }, error => {
+        lastError = error
+        if (++failed === tasks.length) { done = true; reject(lastError) } else launch()
+      })
+    }
+    launch()
+  })
+}
 async function osm(center, radius, domain, keyword) {
   const query = overpassQuery(center, radius, domain, keyword)
   // PikaMap hosts a France-wide Overpass extract and allows browser requests.
-  // Query it first; the global instances are fallbacks when it is unavailable.
-  const endpoints = ['https://api-overpass.pikamap.fr/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
-  for (const endpoint of endpoints) {
-    try {
-      const payload = await json(`${endpoint}?data=${encodeURIComponent(query)}`, 9000)
-      if (!Array.isArray(payload.elements)) throw new Error('Réponse cartographique invalide')
-      return payload.elements.map(row => normaliseOsm(row, center, radius, domain, keyword)).filter(Boolean)
-    } catch (error) {
-      if (endpoint === endpoints.at(-1)) throw error
-    }
-  }
+  // It answers first; a global instance joins in if it is slow, the last one if both fail.
+  return hedged(OVERPASS_ENDPOINTS.map(endpoint => async () => {
+    const payload = await json(`${endpoint}?data=${encodeURIComponent(query)}`, 9000)
+    if (!Array.isArray(payload.elements)) throw new Error('Réponse cartographique invalide')
+    return payload.elements.map(row => normaliseOsm(row, center, radius, domain, keyword)).filter(Boolean)
+  }), 3500)
 }
 export async function searchCompanies(location, domain, onProgress = () => {}) {
   if (!DOMAIN_CONFIG[domain]) throw new Error('Choisis un domaine dans la liste pour cibler ta recherche.')
@@ -149,9 +173,8 @@ export async function searchCompanies(location, domain, onProgress = () => {}) {
   onProgress({ value: 100, message: 'À toi de jouer !' })
   return value
 }
-export const rankCompanies = companies => companies.sort((a, b) =>
-  (b._score + (b.email ? 5 : b.website ? 2 : 0)) - (a._score + (a.email ? 5 : a.website ? 2 : 0)) || a.distance - b.distance
-).slice(0, 100)
+const rankScore = company => company._score + (company.email ? 5 : company.website ? 2 : 0) - Math.min(3, (company.distance || 0) / 10)
+export const rankCompanies = companies => companies.sort((a, b) => rankScore(b) - rankScore(a) || a.distance - b.distance).slice(0, 100)
 export async function findCompanyEmails(companies, signal, onSearchLimited = () => {}) {
   if (!companies.length || companies.length > 5) throw new Error('Choisis jusqu’à cinq entreprises à rechercher.')
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 30000)

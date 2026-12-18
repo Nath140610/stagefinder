@@ -30,7 +30,7 @@ test('the return address is read for success, cancellation and the old /payment-
 })
 test('after a successful payment the order is restored at the payment step', () => {
   const value = restoreAfterCheckout(draft, readCheckoutReturn(`?checkout=success&session_id=${sessionId}`))
-  const state = reducer({ ...initial, cv:{ name:'cv.pdf' } }, { type:'restore', value })
+  const state = reducer({ ...initial, free:false, cv:{ name:'cv.pdf' } }, { type:'restore', value })
   assert.equal(state.view, 'flow')
   assert.equal(STEPS[state.step], 'payment')
   assert.equal(state.checkoutReturn, 'success')
@@ -43,7 +43,7 @@ test('after a successful payment the order is restored at the payment step', () 
   assert.equal(STEPS[reducer(paid, { type:'next' }).step], 'email')
 })
 test('after a cancelled payment the order comes back at the payment step, still unpaid', () => {
-  const state = reducer(initial, { type:'restore', value:restoreAfterCheckout(draft, { status:'cancelled' }) })
+  const state = reducer({ ...initial, free:false }, { type:'restore', value:restoreAfterCheckout(draft, { status:'cancelled' }) })
   assert.equal(STEPS[state.step], 'payment')
   assert.equal(state.checkoutReturn, 'cancelled')
   assert.equal(state.payment.status, 'checkout')

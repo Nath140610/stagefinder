@@ -14,7 +14,7 @@ function SearchMap({ location, companies }) {
   const latDelta = (radius * 1.35) / 111.32, lonDelta = (radius * 1.35 * aspect) / (111.32 * Math.cos(latitude * Math.PI / 180))
   const url = `https://www.openstreetmap.org/export/embed.html?bbox=${longitude - lonDelta}%2C${latitude - latDelta}%2C${longitude + lonDelta}%2C${latitude + latDelta}&layer=mapnik&marker=${latitude}%2C${longitude}`
   const position = (company) => ({ left:Math.max(2, Math.min(98, ((company.longitude - (longitude - lonDelta)) / (2 * lonDelta)) * 100)), top:Math.max(2, Math.min(98, ((latitude + latDelta - company.latitude) / (2 * latDelta)) * 100)) })
-  return <div className="search-map" ref={ref}><iframe title="Entreprises possibles dans votre zone" src={url} /><div className="search-zone" />{companies.map((company, index) => { const point = position(company); return <span key={company.id} className="building-pin" style={{ left:`${point.left}%`, top:`${point.top}%`, '--delay':`${Math.min(index, 8) * 120}ms` }} title={company.name}><i /></span> })}<div className="search-map-label">Entreprises dans un rayon de <b>{radius} km</b></div></div>
+  return <div className="search-map" ref={ref}><iframe title="Entreprises possibles dans votre zone" src={url} /><div className="search-zone" />{companies.filter(company => company.latitude != null).map((company, index) => { const point = position(company); return <span key={company.id} className="building-pin" style={{ left:`${point.left}%`, top:`${point.top}%`, '--delay':`${Math.min(index, 8) * 120}ms` }} title={company.name}><i /></span> })}<div className="search-map-label">Entreprises dans un rayon de <b>{radius} km</b></div></div>
 }
 
 function MailEditor({ value, onChange }) {
@@ -92,17 +92,21 @@ export function Companies({ s, d }) {
   const [center, setCenter] = useState(s.location), [query, setQuery] = useState(''), [emailOnly, setEmailOnly] = useState(false)
   const [visibleCount, setVisibleCount] = useState(0), [contactScan, setContactScan] = useState({ total:0, done:0, found:0, running:false }), [searchLimited, setSearchLimited] = useState(false)
   const [activeId, setActiveId] = useState(null), [contactBusy, setContactBusy] = useState(false), [contactMessage, setContactMessage] = useState(''), [manualEmail, setManualEmail] = useState('')
+  const [adding, setAdding] = useState(false), [draft, setDraft] = useState({ name:'', email:'', address:'', website:'' }), [addError, setAddError] = useState('')
+  const manualInput = useRef(null)
   useEffect(() => {
     let active = true
     setLoading(true); setError(''); setVisibleCount(0); setContactScan({ total:0, done:0, found:0, running:false }); setProgress({ value: 5, message: 'On prépare le terrain…' })
-    d({ type: 'put', key: 'selected', value: [] }); d({ type: 'put', key: 'companies', value: [] })
+    // Companies added by hand survive a new search, with their selection.
+    const manual = s.companies.filter(company => company.source === 'manual'), keep = rows => [...manual, ...rows.filter(row => !manual.some(own => own.email && own.email === row.email))]
+    d({ type: 'put', key: 'selected', value: s.selected.filter(id => manual.some(company => company.id === id)) }); d({ type: 'put', key: 'companies', value: manual })
     searchCompanies(s.location, s.profile.domain, value => {
       if (!active) return
       setProgress({ value:value.value, message:value.message })
-      if (value.companies) { d({ type:'put', key:'companies', value:value.companies }); setCenter({ ...s.location, ...value.center }) }
+      if (value.companies) { d({ type:'put', key:'companies', value:keep(value.companies) }); setCenter({ ...s.location, ...value.center }) }
     }).then(result => {
       if (!active) return
-      d({ type: 'put', key: 'companies', value: result.companies }); setCenter({ ...s.location, ...result.center }); setPartial(result.partial); setUnavailableSource(result.unavailableSource); setLoading(false)
+      d({ type: 'put', key: 'companies', value: keep(result.companies) }); setCenter({ ...s.location, ...result.center }); setPartial(result.partial); setUnavailableSource(result.unavailableSource); setLoading(false)
     }).catch(reason => { if (active) { setError(reason.message); setLoading(false) } })
     return () => { active = false }
   }, [s.location.city, s.location.radius, s.location.latitude, s.location.longitude, s.location.keyword, s.profile.domain, attempt])
@@ -132,7 +136,7 @@ export function Companies({ s, d }) {
         if (active) { done += batch.length; setContactScan({ total:candidates.length, done, found, running:done < candidates.length }) }
       }
     }
-    Promise.all(Array.from({ length:Math.min(2, Math.ceil(candidates.length / 5)) }, worker))
+    Promise.all(Array.from({ length:Math.min(3, Math.ceil(candidates.length / 5)) }, worker))
     return () => { active = false; controller.abort() }
   }, [loading, error, attempt])
   const rows = s.companies.slice(0, visibleCount).filter(company => fold(`${company.name} ${company.address || ''}`).includes(fold(query)) && (!emailOnly || company.email))
@@ -142,7 +146,26 @@ export function Companies({ s, d }) {
     const email = manualEmail.trim().toLowerCase()
     if (!/^[^\s<>@,;]+@[^\s<>@,;]+\.[a-z]{2,}$/i.test(email)) { setContactMessage('Saisis une adresse e-mail valide.'); return }
     d({ type:'company', value:{ ...activeCompany, email, contactSource:'Ajouté par toi' } })
-    setManualEmail(''); setContactMessage('Adresse ajoutée. Vérifie bien qu’elle accepte les candidatures avant l’envoi.')
+    if (!s.selected.includes(activeCompany.id)) d({ type:'toggle', id:activeCompany.id })
+    setManualEmail(''); setContactMessage('Adresse ajoutée et entreprise sélectionnée. Vérifie qu’elle accepte les candidatures avant l’envoi.')
+  }
+  const openContact = (company, focusEmail = false) => {
+    setActiveId(company.id); setContactMessage(''); setManualEmail('')
+    if (focusEmail) setTimeout(() => manualInput.current?.focus(), 60)
+  }
+  const addCompany = event => {
+    event.preventDefault()
+    const name = draft.name.trim().replace(/\s+/g, ' '), email = draft.email.trim().toLowerCase(), website = draft.website.trim() ? safeWebsite(draft.website.trim()) : null
+    if (name.length < 2) { setAddError('Indique le nom de l’entreprise.'); return }
+    if (!/^[^\s<>@,;]+@[^\s<>@,;]+\.[a-z]{2,}$/i.test(email)) { setAddError('Saisis une adresse e-mail valide.'); return }
+    if (draft.website.trim() && !website) { setAddError('Le site doit être une adresse web valide.'); return }
+    const twin = s.companies.find(company => company.email === email)
+    if (twin) { setAddError(`Cette adresse est déjà utilisée pour ${twin.name}.`); return }
+    const company = { id:`manual-${Date.now().toString(36)}`, name, email, website, phone:null, address:draft.address.trim() || null, location:'', latitude:null, longitude:null, distance:null, sector:s.profile.domain, relevance:'Ajoutée par toi', contactSource:'Ajouté par toi', source:'manual', sourceUrl:website, _score:99 }
+    d({ type:'put', key:'companies', value:[company, ...s.companies] })
+    d({ type:'toggle', id:company.id })
+    setVisibleCount(count => count + 1)
+    setDraft({ name:'', email:'', address:'', website:'' }); setAddError(''); setAdding(false)
   }
   const findContact = async () => {
     setContactBusy(true); setContactMessage('Lecture du site de l’entreprise…')
@@ -164,14 +187,20 @@ export function Companies({ s, d }) {
       {searchLimited && <p className="notice" role="status">La recherche web est momentanément indisponible : seuls les sites déjà connus ont été lus. Pour les autres, tu peux ajouter une adresse depuis « Voir les coordonnées ».</p>}
       <SearchMap location={center} companies={rows} />
       <div className="results-tools"><input aria-label="Filtrer les entreprises" placeholder="Filtrer par nom ou adresse…" value={query} onChange={event => setQuery(event.target.value)} /><label><input type="checkbox" checked={emailOnly} onChange={event => setEmailOnly(event.target.checked)} /> Avec e-mail public</label></div>
+      <div className="results-actions"><Button variant="ghost" onClick={() => { setAdding(value => !value); setAddError('') }}>{adding ? 'Fermer' : '+ Ajouter une entreprise non trouvée'}</Button></div>
+      {adding && <form className="card manual-company" onSubmit={addCompany}><b>Ajouter une entreprise que la recherche n’a pas trouvée</b><small>Elle sera ajoutée en haut de la liste et sélectionnée.</small>
+        <div className="row"><Field label="Nom de l’entreprise"><input required maxLength="120" value={draft.name} onChange={event => setDraft({ ...draft, name:event.target.value })} placeholder="Boulangerie Martin" /></Field><Field label="Adresse e-mail"><input required type="email" maxLength="200" value={draft.email} onChange={event => setDraft({ ...draft, email:event.target.value })} placeholder="contact@entreprise.fr" /></Field></div>
+        <div className="row"><Field label="Ville ou adresse (facultatif)"><input maxLength="160" value={draft.address} onChange={event => setDraft({ ...draft, address:event.target.value })} placeholder="12 rue de la Paix, Lyon" /></Field><Field label="Site web (facultatif)"><input maxLength="200" value={draft.website} onChange={event => setDraft({ ...draft, website:event.target.value })} placeholder="entreprise.fr" /></Field></div>
+        {addError && <p className="auth-error" role="alert">{addError}</p>}
+        <Button>Ajouter et sélectionner</Button></form>}
       <p className="helper-text">{rows.length} affichées · {emailsAvailable} avec e-mail · {s.selected.length} sélectionnée{s.selected.length > 1 ? 's' : ''}. Clique sur « + Sélectionner » pour choisir celles à contacter. Une adresse e-mail est nécessaire pour l’envoi automatique. Les résultats sont des pistes, pas des offres de stage confirmées.</p>
       {!loading && visibleCount >= s.companies.length && !rows.length && <div className="empty-state"><h3>Pas encore la bonne prise.</h3><p>{s.companies.length ? 'Essaie sans filtre pour retrouver toutes les entreprises.' : 'Élargis le rayon ou retire le filtre d’enseigne. Vérifie aussi le domaine choisi.'}</p><Button variant="ghost" onClick={() => s.companies.length ? (setQuery(''), setEmailOnly(false)) : d({ type: 'back' })}>{s.companies.length ? 'Effacer les filtres' : 'Ajuster ma recherche'}</Button></div>}
       <div className="list">{rows.map((company, index) => <article key={company.id} className={`company live-card ${s.selected.includes(company.id) ? 'on' : ''}`} style={{ '--i': Math.min(index, 8) }}>
-        <div className="company-content"><div className="company-heading"><h3>{company.name}</h3><span>{company.distance} km</span></div><p>{company.address || company.location || 'Adresse à consulter sur la fiche source'}</p><small>{company.relevance}</small><div className="company-tags"><span className={company.email ? 'available' : ''}>{company.email ? <><Icon name="mail" size={14} />{company.email}</> : company.website ? <><Icon name="arrow" size={14} />Site disponible</> : <><Icon name="locate" size={14} />Fiche entreprise</>}</span><span>{company.source === 'annuaire' ? 'Annuaire officiel' : 'OpenStreetMap'}</span></div><div className="company-actions"><button onClick={() => { setActiveId(company.id); setContactMessage(''); setManualEmail('') }}>Voir les coordonnées ↗</button><button disabled={!company.email} aria-pressed={s.selected.includes(company.id)} onClick={() => d({ type: 'toggle', id: company.id })}>{s.selected.includes(company.id) ? <><Icon name="check" size={14} />Sélectionnée</> : company.email ? '+ Sélectionner' : 'Adresse e-mail requise'}</button></div></div>
+        <div className="company-content"><div className="company-heading"><h3>{company.name}</h3><span>{company.distance != null ? `${company.distance} km` : 'Ajoutée'}</span></div><p>{company.address || company.location || (company.source === 'manual' ? 'Adresse non renseignée' : 'Adresse à consulter sur la fiche source')}</p><small>{company.relevance}</small><div className="company-tags"><span className={company.email ? 'available' : ''}>{company.email ? <><Icon name="mail" size={14} />{company.email}</> : company.website ? <><Icon name="arrow" size={14} />Site disponible</> : <><Icon name="locate" size={14} />Fiche entreprise</>}</span><span>{company.source === 'annuaire' ? 'Annuaire officiel' : company.source === 'manual' ? 'Ajoutée par toi' : 'OpenStreetMap'}</span></div><div className="company-actions"><button onClick={() => openContact(company)}>Voir les coordonnées ↗</button>{company.email ? <button aria-pressed={s.selected.includes(company.id)} onClick={() => d({ type: 'toggle', id: company.id })}>{s.selected.includes(company.id) ? <><Icon name="check" size={14} />Sélectionnée</> : '+ Sélectionner'}</button> : <button onClick={() => openContact(company, true)}>+ Ajouter un e-mail</button>}</div></div>
       </article>)}</div>
       <p className="source-note">Données publiques : <a href="https://annuaire-entreprises.data.gouv.fr/" target="_blank" rel="noreferrer">Annuaire des Entreprises</a> et <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>. Liste limitée aux 100 premières correspondances ; recherche automatique sur les 40 premiers sites renseignés. Les données et les adresses publiées peuvent être incomplètes.</p>
     </>}
-    {activeCompany && <div className="sheet-backdrop" onClick={() => setActiveId(null)}><section className="company-sheet card" role="dialog" aria-modal="true" aria-label={`Coordonnées de ${activeCompany.name}`} onKeyDown={event => { if (event.key === 'Escape') setActiveId(null) }} onClick={event => event.stopPropagation()}><button autoFocus aria-label="Fermer les coordonnées" onClick={() => setActiveId(null)}>×</button><span className="eyebrow">{activeCompany.relevance}</span><h3>{activeCompany.name}</h3><p>{activeCompany.address || 'Adresse non renseignée'} · {activeCompany.distance} km</p><div><b>Site</b><span>{safeWebsite(activeCompany.website) ? <a href={safeWebsite(activeCompany.website)} target="_blank" rel="noreferrer">Consulter le site ↗</a> : 'Non renseigné'}</span></div><div><b>E-mail</b><span>{activeCompany.email ? <a href={`mailto:${activeCompany.email}`}>{activeCompany.email}</a> : 'Non publié'}</span></div><div><b>Téléphone</b><span>{activeCompany.phone || 'Non renseigné'}</span></div><div><b>Source</b><a href={activeCompany.sourceUrl} target="_blank" rel="noreferrer">Vérifier la fiche ↗</a></div>{!activeCompany.email && activeCompany.website && <Button disabled={contactBusy} onClick={findContact}>{contactBusy ? 'Recherche…' : 'Chercher l’e-mail sur ce site'}</Button>}{!activeCompany.email && <div className="manual-contact"><label htmlFor="manual-company-email">Adresse e-mail trouvée pour cette entreprise</label><input id="manual-company-email" type="email" value={manualEmail} onChange={event => setManualEmail(event.target.value)} placeholder="contact@entreprise.fr"/><Button onClick={addEmail}>Ajouter l’adresse</Button></div>}{contactMessage && <p role="status">{contactMessage}</p>}<small>Un contact publié n’est pas une confirmation de recrutement. Vérifie le destinataire avant de postuler.</small></section></div>}
+    {activeCompany && <div className="sheet-backdrop" onClick={() => setActiveId(null)}><section className="company-sheet card" role="dialog" aria-modal="true" aria-label={`Coordonnées de ${activeCompany.name}`} onKeyDown={event => { if (event.key === 'Escape') setActiveId(null) }} onClick={event => event.stopPropagation()}><button autoFocus aria-label="Fermer les coordonnées" onClick={() => setActiveId(null)}>×</button><span className="eyebrow">{activeCompany.relevance}</span><h3>{activeCompany.name}</h3><p>{activeCompany.address || 'Adresse non renseignée'}{activeCompany.distance != null && ` · ${activeCompany.distance} km`}</p><div><b>Site</b><span>{safeWebsite(activeCompany.website) ? <a href={safeWebsite(activeCompany.website)} target="_blank" rel="noreferrer">Consulter le site ↗</a> : 'Non renseigné'}</span></div><div><b>E-mail</b><span>{activeCompany.email ? <a href={`mailto:${activeCompany.email}`}>{activeCompany.email}</a> : 'Non publié'}</span></div><div><b>Téléphone</b><span>{activeCompany.phone || 'Non renseigné'}</span></div>{activeCompany.sourceUrl && activeCompany.source !== 'manual' && <div><b>Source</b><a href={activeCompany.sourceUrl} target="_blank" rel="noreferrer">Vérifier la fiche ↗</a></div>}{!activeCompany.email && activeCompany.website && <Button disabled={contactBusy} onClick={findContact}>{contactBusy ? 'Recherche…' : 'Chercher l’e-mail sur ce site'}</Button>}{!activeCompany.email && <div className="manual-contact"><label htmlFor="manual-company-email">Adresse e-mail trouvée pour cette entreprise</label><input ref={manualInput} id="manual-company-email" type="email" value={manualEmail} onKeyDown={event => { if (event.key === 'Enter') addEmail() }} onChange={event => setManualEmail(event.target.value)} placeholder="contact@entreprise.fr"/><Button onClick={addEmail}>Ajouter et sélectionner</Button></div>}{contactMessage && <p role="status">{contactMessage}</p>}<small>Un contact publié n’est pas une confirmation de recrutement. Vérifie le destinataire avant de postuler.</small></section></div>}
   </>
 }
 

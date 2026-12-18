@@ -3,6 +3,8 @@ import { Button, Check, Icon } from '../../components/ui.jsx'
 import { STEPS } from '../../state/flow.js'
 import { accountExpired, sendApplications, personaliseMail, trackingEnabled } from '../../services/googleAuth.js'
 import GoogleSignIn from '../../components/GoogleSignIn.jsx'
+import Review from '../review/Review.jsx'
+import { markReviewDue, reviewDue } from '../../services/review.js'
 
 function Drop({ label, file, onFile }) {
   const ref = useRef()
@@ -61,7 +63,7 @@ export function Summary({ s, d }) {
     ['CV', s.cv?.name || 'Non ajouté', STEPS.indexOf('summary')],
     ['Lettre', s.letter?.name || 'Non ajoutée', STEPS.indexOf('summary')]
   ]
-  return <><h2>Récapitulatif</h2><p className="sub">{s.payment?.status === 'paid' ? 'Paiement confirmé. Tu peux encore ajouter tes documents.' : 'Tu peux modifier chaque partie avant de continuer.'}</p><div className="card sum recap">{rows.map(([key, value, step], index) => <div key={key} className="rise" style={{ '--i':index }}><span>{key}</span><b>{value}</b>{s.payment?.status !== 'paid' && <button className="edit-link" onClick={() => d({ type:'goto', step })}>Modifier</button>}</div>)}</div><Documents s={s} d={d} embedded /></>
+  return <><h2>Récapitulatif</h2><p className="sub">{s.payment?.status === 'paid' ? 'Paiement confirmé. Tu peux encore ajouter tes documents.' : 'Tu peux modifier chaque partie avant de continuer.'}</p><div className="card sum recap">{rows.map(([key, value, step], index) => <div key={key} className="rise" style={{ '--i':index }}><span>{key}</span><b>{value}</b>{s.payment?.status !== 'paid' && <button className="edit-link" onClick={() => d({ type:'goto', step })}>Modifier</button>}</div>)}</div><Documents s={s} d={d} embedded />{s.free && <label className="review-pledge"><input type="checkbox" checked={s.reviewPledge} onChange={event => d({ type:'put', key:'reviewPledge', value:event.target.checked })} /><span><b>Gratuit pendant le lancement.</b> En échange, je m’engage à laisser un avis honnête (positif ou négatif) après l’envoi de mes candidatures. J’ai lu la <a href="/confidentialite" target="_blank" rel="noreferrer">politique de confidentialité</a>.</span></label>}</>
 }
 
 export function EmailConnect({ s, d }) {
@@ -71,7 +73,7 @@ export function EmailConnect({ s, d }) {
     d({ type:'put', key:'emailProvider', value:'Google' })
     d({ type:'put', key:'emailAccount', value:account })
   }
-  return <div className="email-connect"><div className="mail-orbit"><Icon name="mail" size={22} /></div><h2>Ton compte. Tes candidatures. Un seul envoi.</h2><p className="sub">Paiement confirmé. Connecte Google : Stage Finder enverra un e-mail personnalisé à chaque entreprise sélectionnée, avec ton CV et ta lettre, lorsque tu lanceras l’envoi.</p>{gmailEnabled && <>{connected && <p className="notice">Compte connecté : <b>{s.emailAccount.email}</b></p>}<GoogleSignIn onConnect={connect} label={connected ? 'Changer de compte Google' : 'Se connecter avec Google'} />{connected && <Button disabled={!s.cv || !s.letter} onClick={() => { d({ type:'put', key:'emailProvider', value:'Google' }); d({ type:'next' }) }}>Vérifier mes candidatures avant l’envoi</Button>}{(!s.cv || !s.letter) && <small>Ajoute ton CV et ta lettre dans le récapitulatif pour l’envoi automatique.</small>}<small>Seule l’autorisation d’envoyer des e-mails est demandée. Garde cette page ouverte pendant les envois.</small></>}<Button variant="ghost" onClick={() => d({ type:'back' })}>Retour au paiement</Button></div>
+  return <div className="email-connect"><div className="mail-orbit"><Icon name="mail" size={22} /></div><h2>Ton compte. Tes candidatures. Un seul envoi.</h2><p className="sub">{s.free ? 'Service gratuit pendant le lancement.' : 'Paiement confirmé.'} Connecte Google : Stage Finder enverra un e-mail personnalisé à chaque entreprise sélectionnée, avec ton CV et ta lettre, lorsque tu lanceras l’envoi.</p>{gmailEnabled && <>{connected && <p className="notice">Compte connecté : <b>{s.emailAccount.email}</b></p>}<GoogleSignIn onConnect={connect} label={connected ? 'Changer de compte Google' : 'Se connecter avec Google'} />{connected && <Button disabled={!s.cv || !s.letter} onClick={() => { d({ type:'put', key:'emailProvider', value:'Google' }); d({ type:'next' }) }}>Vérifier mes candidatures avant l’envoi</Button>}{(!s.cv || !s.letter) && <small>Ajoute ton CV et ta lettre dans le récapitulatif pour l’envoi automatique.</small>}<small>Seule l’autorisation d’envoyer des e-mails est demandée. Garde cette page ouverte pendant les envois.</small></>}<Button variant="ghost" onClick={() => d({ type:'back' })}>{s.free ? 'Retour au récapitulatif' : 'Retour au paiement'}</Button></div>
 }
 
 export function Preparation({ s, d }) {
@@ -90,6 +92,7 @@ export function Success({ s, d, onNext }) {
   const [sending, setSending] = useState(false)
   const [status, setStatus] = useState('')
   const [issue, setIssue] = useState(null)
+  const [reviewPending, setReviewPending] = useState(() => s.free && reviewDue())
   useEffect(() => {
     if (!sending) return
     const warn = event => { event.preventDefault(); event.returnValue = '' }
@@ -124,6 +127,7 @@ export function Success({ s, d, onNext }) {
       })
       d({ type:'put', key:'applications', value:[...s.applications, ...result.applications] })
       d({ type:'put', key:'testEmailSent', value:true })
+      if (s.free && result.sent > 0) { markReviewDue(s.applications.length + result.sent); setReviewPending(true) }
       setStatus(`${result.sent} candidature${result.sent > 1 ? 's' : ''} envoyée${result.sent > 1 ? 's' : ''}.` + (result.trackingWarning ? ` ${result.trackingWarning}` : ''))
     } catch (reason) {
       setIssue(reason)
@@ -156,8 +160,9 @@ export function Success({ s, d, onNext }) {
       {!pending.length && !complete && <p>Aucune adresse e-mail publique parmi les entreprises sélectionnées. Consulte leurs sites ou leurs fiches ci-dessous.</p>}
       <small>Garde cet onglet ouvert jusqu’à la fin. Les envois confirmés ne sont pas répétés lors d’une reprise.</small>
     </div>
+    {reviewPending && !sending && <Review sent={s.applications.length} title="Dernière étape : ton avis" intro="Tes candidatures sont parties. Le service est gratuit en échange d’un avis honnête, positif ou négatif : il nous aide à améliorer Stage Finder et n’est pas publié avec ton nom." onDone={() => { setReviewPending(false); setStatus('Merci pour ton avis !') }} />}
     <Button variant="ghost" disabled={sending || issue?.uncertain} onClick={() => d({ type:'goto', step:STEPS.indexOf('email') })}>Changer de compte ou revenir</Button>
     <Button variant="ghost" disabled={sending || issue?.uncertain} onClick={() => d({ type:'put', key:'emailProvider', value:'manual' })}>Contacter mes autres pistes manuellement</Button>
-    <Button variant="ghost" disabled={sending || issue?.uncertain} onClick={onNext}>Voir mes candidatures envoyées</Button>
+    <Button variant="ghost" disabled={sending || issue?.uncertain || reviewPending} onClick={onNext}>{reviewPending ? 'Laisse ton avis pour voir tes candidatures' : 'Voir mes candidatures envoyées'}</Button>
   </div>
 }

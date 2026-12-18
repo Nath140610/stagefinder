@@ -465,3 +465,28 @@ summary:hover{color:var(--text)}
 }
 @media(max-width:600px){input,textarea,select,.mail-editor-backdrop{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Free launch: review in exchange for the service */
+.review-card{display:flex;flex-direction:column;gap:10px;margin:20px auto;padding:24px;max-width:560px;text-align:left}
+.review-card h3{margin:0;font-size:20px}
+.review-card p{margin:0;line-height:1.55;color:var(--text-2)}
+.review-card label{font-size:13px;font-weight:500;color:var(--text)}
+.review-card textarea{width:100%;resize:vertical}
+.review-card small{color:var(--text-2)}
+.review-card .btn{align-self:flex-start}
+.review-stars{display:flex;align-items:center;gap:4px}
+.review-stars button{padding:2px 4px;font-size:28px;line-height:1;color:rgba(255,255,255,.22);background:transparent;border:0;cursor:pointer;transition:color .15s,transform .15s}
+.review-stars button.on{color:#e9c46a}
+.review-stars button:hover{transform:scale(1.12)}
+.review-stars span{margin-left:8px;font-size:14px;color:var(--text-2)}
+.review-pledge{display:flex;gap:10px;align-items:flex-start;margin-top:16px;padding:14px;font-size:14px;line-height:1.55;border:1px solid var(--line);border-radius:10px}
+.review-pledge input{margin-top:4px}
+.admin-reviews{display:flex;flex-direction:column;gap:12px;margin:12px 0 0;padding:0;list-style:none}
+.admin-reviews li{padding:12px 0;border-top:1px solid var(--line)}
+.admin-reviews li div{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--text-2)}
+.admin-reviews b{color:#e9c46a;letter-spacing:2px}
+.admin-reviews p{margin:6px 0 0;white-space:pre-wrap;line-height:1.5}
+.manual-company{display:flex;flex-direction:column;gap:10px;margin:0 0 16px;padding:18px}
+.manual-company .row{display:flex;gap:10px;flex-wrap:wrap}
+.manual-company .row>*{flex:1 1 200px}
+.results-actions{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}

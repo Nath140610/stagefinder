@@ -18,15 +18,16 @@ const directoryHost = hostname => DIRECTORY_HOSTS.some(host => hostname === host
 // A directory page publishes its own address, not the company's: the company
 // name has to appear in the hostname for a result to count as its website.
 export function rankSearchResults(results, company) {
-  const wanted = [...new Set(nameTokens(company.name))], location = foldText(company.location || company.address)
-  if (!wanted.length) return []
+  const names = [company.name, company.officialName].filter(Boolean).map(name => [...new Set(nameTokens(name))]).filter(tokens => tokens.length)
+  const location = foldText(company.location || company.address)
+  if (!names.length) return []
   const rows = []
   for (const result of results) {
     try {
       const url = new URL(result.url)
       if (!['http:', 'https:'].includes(url.protocol) || directoryHost(url.hostname.toLowerCase())) continue
       const hostname = foldText(url.hostname).replaceAll(' ', ''), title = foldText(result.title)
-      const overlap = wanted.filter(token => hostname.includes(token)).length / wanted.length
+      const overlap = Math.max(...names.map(wanted => wanted.filter(token => hostname.includes(token)).length / wanted.length))
       if (overlap < 0.5) continue
       const locationHit = location && title.split(' ').some(token => token.length > 3 && location.includes(token))
       rows.push({ url:url.href, score:overlap + (locationHit ? 0.2 : 0), title:result.title })
@@ -251,28 +252,37 @@ async function crawlCompany(company) {
   if (!starts.length) return null
   for (const start of starts) {
   const pages = [], checked = new Set(), found = new Set(), explicitContacts = new Set()
-  const homepage = await readHtmlResponse(start)
+  // The homepage and the two most common contact pages are read together.
+  const early = ['/contact', '/mentions-legales'].map(path => new URL(path, start))
+  const [homepage, ...earlyResults] = await Promise.all([readHtmlResponse(start), ...early.map(url => readHtmlResponse(url, 3500))])
   if (homepage) {
     checked.add(homepage.url.href)
     for (const email of emailsIn(homepage.html)) found.add(email)
     for (const email of mailtoEmailsIn(homepage.html)) explicitContacts.add(email)
     pages.push(...contactPages(homepage.html, homepage.url))
   }
+  for (const url of early) checked.add(url.href)
   if (!pages.length) pages.push(...contactPages('', start))
-  const contactResults = await Promise.all(pages.filter(page => !checked.has(page)).slice(0, 4).map(page => readHtmlResponse(new URL(page), 3500)))
+  const contactResults = [...earlyResults, ...await Promise.all(pages.filter(page => !checked.has(page)).slice(0, 3).map(page => readHtmlResponse(new URL(page), 3500)))]
   for (const result of contactResults) if (result) {
     for (const email of emailsIn(result.html)) found.add(email)
     for (const email of mailtoEmailsIn(result.html)) explicitContacts.add(email)
   }
-    const emails = rankEmails([...found].filter(email => emailMatchesWebsite(email, start.hostname) || explicitContacts.has(email)))
+    const emails = rankEmails([...found].filter(email => emailMatchesWebsite(email, start.hostname) || explicitContacts.has(email)), start.hostname)
     if (emails.length || company.website || starts.length === 1) return { id:company.id, website:start.href, emails, source:contactResults.find(result => result && emailsIn(result.html).length)?.url.href || start.href }
   }
   return null
 }
 
-function rankEmails(emails) {
-  const preferred = /^(contact|bonjour|accueil|info|stage|stages|recrutement|rh|emploi|jobs|careers|candidature)@/i
-  return emails.sort((a, b) => Number(preferred.test(b)) - Number(preferred.test(a))).slice(0, 5)
+const HIRING = /^(stages?|recrutement|recrute|rh|drh|emploi|jobs?|careers?|carrieres?|candidatures?|talents?)[._-]?[a-z]*@/i
+const GENERAL = /^(contact|bonjour|hello|accueil|info|infos|information|secretariat|direction|administration|agence|office)[._-]?[a-z]*@/i
+export function rankEmails(emails, hostname = '') {
+  const host = hostname.replace(/^www\./, '')
+  const score = email => {
+    const domain = email.split('@')[1]
+    return (host && (domain === host || host.endsWith(`.${domain}`) || domain.endsWith(`.${host}`)) ? 4 : 0) + (HIRING.test(email) ? 3 : GENERAL.test(email) ? 2 : 0)
+  }
+  return emails.sort((a, b) => score(b) - score(a)).slice(0, 5)
 }
 
 async function readBody(request) {

@@ -3,6 +3,7 @@ import { readFile, writeFile, rename, mkdir } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { clientAddress } from './clientAddress.js'
 import { createSupabaseBackend, supabaseConfigured, TRACKER_RETENTION_MS } from './database.js'
+import { reviews, reviewSummary, validReview } from './reviews.js'
 
 const SESSION_COOKIE = 'sf_admin'
 const REF_COOKIE = 'sf_ref'
@@ -11,6 +12,7 @@ const ABANDON_DELAY = 30 * 60 * 1000
 const adminSessions = new Map()
 const loginAttempts = new Map()
 const eventRates = new Map()
+const reviewRates = new Map()
 
 const empty = () => ({ visits:{}, flows:{}, links:{}, checkouts:{}, trackers:{} })
 const cookie = (request, name) => (request.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`${name}=`))?.slice(name.length + 1) || ''
@@ -224,6 +226,16 @@ export async function analyticsApi(request, response, pathname, reconcile = asyn
       return json(response, 200, result)
     } catch { return json(response, 400, { error:'Événement invalide.' }) }
   }
+  if (pathname === '/api/review') {
+    if (request.method !== 'POST') return json(response, 405, { error:'Méthode non autorisée.' })
+    if (!sameOrigin(request)) return json(response, 403, { error:'Origine non autorisée.' })
+    if (!allowedRate(reviewRates, clientAddress(request), 5, 10 * 60000)) return json(response, 429, { error:'Trop d’avis envoyés. Réessaie plus tard.' })
+    let review
+    try { review = validReview(await body(request)) }
+    catch (error) { return json(response, 400, { error:error instanceof SyntaxError ? 'Requête invalide.' : error.message }) }
+    try { await reviews().add(review); return json(response, 201, { ok:true }) }
+    catch (error) { console.error(`Avis non enregistré : ${error.message}`); return json(response, 503, { error:'Avis momentanément impossible à enregistrer.' }) }
+  }
   if (!pathname.startsWith('/api/admin/')) return false
   if (pathname === '/api/admin/login') {
     if (request.method !== 'POST') return json(response, 405, { error:'Méthode non autorisée.' })
@@ -251,6 +263,10 @@ export async function analyticsApi(request, response, pathname, reconcile = asyn
   if (pathname === '/api/admin/stats' && request.method === 'GET') {
     await reconcile().catch(() => {})
     return json(response, 200, await analytics.stats())
+  }
+  if (pathname === '/api/admin/reviews' && request.method === 'GET') {
+    try { return json(response, 200, await reviewSummary()) }
+    catch (error) { return json(response, 503, { error:`Avis indisponibles : ${error.message.slice(0, 120)}` }) }
   }
   if (pathname === '/api/admin/links' && request.method === 'POST') {
     if (!sameOrigin(request)) return json(response, 403, { error:'Origine non autorisée.' })

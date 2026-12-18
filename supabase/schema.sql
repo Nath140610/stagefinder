@@ -61,3 +61,17 @@ revoke all on public.visits, public.flows, public.links, public.checkouts, publi
 grant select, insert, update on public.visits, public.flows, public.links, public.checkouts, public.trackers to service_role;
 -- Le serveur efface les statistiques de plus de 13 mois et les jetons de suivi de plus de 6 mois.
 grant delete on public.visits, public.flows, public.trackers to service_role;
+
+-- Avis demandés en échange de la gratuité (phase de lancement). Ajout sans risque.
+create table if not exists public.reviews (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  rating smallint not null check (rating between 1 and 5),
+  comment text not null check (char_length(comment) between 10 and 1000),
+  sent_count integer not null default 0 check (sent_count between 0 and 1000)
+);
+create index if not exists reviews_created_at_idx on public.reviews (created_at);
+alter table public.reviews enable row level security;
+revoke all on public.reviews from anon, authenticated;
+grant select, insert, delete on public.reviews to service_role;
+grant usage, select on sequence public.reviews_id_seq to service_role;

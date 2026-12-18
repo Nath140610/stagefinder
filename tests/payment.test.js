@@ -119,7 +119,7 @@ test('cancelling a pending checkout expires it at Stripe before unlocking edits'
 })
 test('Google step cannot be reached without a verified payment for the same selection', () => {
   const paymentStep = STEPS.indexOf('payment'), emailStep = STEPS.indexOf('email')
-  const state = { ...initial, view:'flow', step:paymentStep, selected:ids }
+  const state = { ...initial, free:false, view:'flow', step:paymentStep, selected:ids }
   assert.equal(reducer(state, { type:'next' }).step, paymentStep)
   const paid = { ...state, payment:{ status:'paid', selectionKey:selectionKey(ids) } }
   assert.equal(reducer(paid, { type:'next' }).step, emailStep)

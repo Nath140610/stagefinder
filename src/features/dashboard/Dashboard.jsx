@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, Icon } from '../../components/ui.jsx'
 import { STEPS } from '../../state/flow.js'
 import { refreshOpenStatuses } from '../../services/googleAuth.js'
+import { gmailThreadUrl } from '../../services/history.js'
 
 const STATUS_CLASS = { 'En attente':'pending', 'Accepté':'accepted', 'Refusé':'refused' }
 const openLabel = (application) => {
@@ -53,8 +54,9 @@ export default function Dashboard({ s, d }) {
   const setStatus = (companyId, status) => d({ type:'put', key:'applications', value:applications.map(application => application.companyId === companyId ? { ...application, status } : application) })
 
   return <>
-    <Button variant="ghost" onClick={() => d({ type:"goto", step:STEPS.indexOf("success") })}>Retour à mes messages</Button>
-    <div className="dashboard-heading"><div><h2>Tes candidatures</h2><p className="sub">Les réponses arrivent directement dans ta boîte Gmail ; les ouvertures sont des signaux liés au chargement des images.</p></div><div className="dashboard-actions"><Button variant="ghost" onClick={() => checkOpens()} disabled={checkingOpens || !hasPublicTracker}>{checkingOpens ? 'Vérification…' : <><Icon name="refresh" />Vérifier les ouvertures</>}</Button><a className="gmail-link" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noreferrer">Voir mes réponses dans Gmail ↗</a></div></div>
+    {s.historyMode ? <div className="dashboard-back"><Button variant="ghost" onClick={() => d({ type:'home' })}>Accueil</Button><Button onClick={() => d({ type:'start' })}>Nouvelle recherche</Button></div> : <Button variant="ghost" onClick={() => d({ type:"goto", step:STEPS.indexOf("success") })}>Retour à mes messages</Button>}
+    {s.historyMode && <p className="dashboard-message">Connecté avec {s.emailAccount?.email}. Les réponses des entreprises arrivent dans Gmail : ouvre une candidature pour voir sa conversation.</p>}
+    <div className="dashboard-heading"><div><h2>Tes candidatures</h2><p className="sub">Les réponses arrivent directement dans ta boîte Gmail ; les ouvertures sont des signaux liés au chargement des images.</p></div><div className="dashboard-actions"><Button variant="ghost" onClick={() => checkOpens()} disabled={checkingOpens || !hasPublicTracker}>{checkingOpens ? 'Vérification…' : <><Icon name="refresh" />Vérifier les ouvertures</>}</Button><a className="gmail-link" href={`https://mail.google.com/mail/?authuser=${encodeURIComponent(s.emailAccount?.email || '')}#inbox`} target="_blank" rel="noreferrer">Voir mes réponses dans Gmail ↗</a></div></div>
     {message && <p className={/^Ouvertures/.test(message) ? 'dashboard-message' : 'auth-error'}>{message}</p>}
     {!applications.length ? <div className="card dashboard-empty"><b>Aucun e-mail n’a encore été envoyé.</b><p>Envoie d’abord les candidatures depuis l’écran final pour suivre les ouvertures et les réponses.</p></div> : <>
       <div className="stats">{stats.map(([label, value, kind], index) => <div key={label} className={`card rise stat-${kind}`} style={{ '--i':index }}><span>{label}</span><b>{value}</b></div>)}</div>
@@ -62,6 +64,6 @@ export default function Dashboard({ s, d }) {
       <h3 className="dashboard-title">Suivi des entreprises</h3>
       <div className="application-list">{applications.map((application) => <button className={`application ${activeId === application.companyId ? 'active' : ''}`} key={application.companyId} onClick={() => setActiveId(application.companyId)}><div><b>{application.companyName}</b><p>Envoyée le {dateTime(application.sentAt)}</p></div><div className="application-badges"><span className={`status status-${STATUS_CLASS[application.status] || 'pending'}`}>{application.status || 'En attente'}</span><span className={`open-status ${application.seenAt ? 'opened' : ''}`}>{application.seenAt ? 'Ouverture possible' : 'Aucun signal'}</span></div></button>)}</div>
     </>}
-    {active && <div className="application-detail card"><button className="detail-close" onClick={() => setActiveId(null)}>×</button><span className="eyebrow">Candidature {active.status?.toLowerCase()}</span><h3>{active.companyName}</h3><div><b>Ouverture possible</b><span>{openLabel(active)}</span></div><div><b>Réponse reçue</b><span>{Object.keys(STATUS_CLASS).map(status => <button key={status} className="status-choice" aria-pressed={(active.status || 'En attente') === status} onClick={() => setStatus(active.companyId, status)}>{(active.status || 'En attente') === status ? `✓ ${status}` : status}</button>)}</span></div><div><b>Compte Google</b><span>{s.emailAccount?.email || s.emailProvider || 'Non défini'}</span></div></div>}
+    {active && <div className="application-detail card"><button className="detail-close" onClick={() => setActiveId(null)}>×</button><span className="eyebrow">Candidature {active.status?.toLowerCase()}</span><h3>{active.companyName}</h3><div><b>Ouverture possible</b><span>{openLabel(active)}</span></div><div><b>Réponse reçue</b><span>{Object.keys(STATUS_CLASS).map(status => <button key={status} className="status-choice" aria-pressed={(active.status || 'En attente') === status} onClick={() => setStatus(active.companyId, status)}>{(active.status || 'En attente') === status ? `✓ ${status}` : status}</button>)}</span></div><div><b>Compte Google</b><span>{s.emailAccount?.email || s.emailProvider || 'Non défini'}</span></div><div><b>Conversation</b><a href={gmailThreadUrl(s.emailAccount?.email, active)} target="_blank" rel="noreferrer">Voir la réponse dans Gmail ↗</a></div></div>}
   </>
 }

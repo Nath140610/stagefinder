@@ -5,6 +5,7 @@ import Flow from './features/flow/Flow.jsx'
 import { restoreCheckoutDraft } from './features/flow/Payment.jsx'
 import { trackEvent } from './services/analytics.js'
 import Admin from './features/admin/Admin.jsx'
+import History from './features/history/History.jsx'
 import LegalPage, { LEGAL_PATHS } from './features/legal/Legal.jsx'
 export default function App() {
   const [s, d] = useReducer(reducer, initial)
@@ -27,5 +28,7 @@ export default function App() {
     if (s.step === 4) trackEvent('payment_viewed')
   }, [isAdmin, s.view, s.step])
   if (isLegal) return <LegalPage path={path} />
-  return isAdmin ? <Admin /> : s.view === 'landing' ? <Landing onStart={() => d({ type:'start' })} /> : <Flow s={s} d={d} />
+  if (isAdmin) return <Admin />
+  if (s.view === 'history') return <History d={d} />
+  return s.view === 'landing' ? <Landing onStart={() => d({ type:'start' })} onHistory={() => d({ type:'history' })} /> : <Flow s={s} d={d} />
 }

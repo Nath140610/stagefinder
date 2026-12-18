@@ -8,6 +8,7 @@ import Payment from './Payment.jsx'
 import Dashboard from '../dashboard/Dashboard.jsx'
 import Review from '../review/Review.jsx'
 import { reviewDue, pendingSentCount } from '../../services/review.js'
+import { saveHistory } from '../../services/history.js'
 
 export default function Flow({ s, d }) {
   const id = STEPS[s.step], p = { s, d }
@@ -15,6 +16,7 @@ export default function Flow({ s, d }) {
   const [owesReview, setOwesReview] = useState(() => s.free && s.step === 0 && reviewDue())
   // Each step starts at its heading, not where the previous step was scrolled to under the sticky header.
   useEffect(() => { window.scrollTo({ top:0, behavior:'instant' }) }, [id])
+  useEffect(() => { saveHistory(s.emailAccount?.email, s.applications) }, [s.applications, s.emailAccount?.email])
   const profileComplete = Boolean(
     s.profile.name.trim() && s.profile.level.trim() && s.profile.domain &&
     s.profile.start && s.profile.end && s.profile.end >= s.profile.start &&

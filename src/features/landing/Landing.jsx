@@ -27,18 +27,18 @@ function Reviews() {
   </section>
 }
 
-export default function Landing({ onStart }) {
+export default function Landing({ onStart, onHistory }) {
   const [privacy, setPrivacy] = useState(false)
   return (
     <div className="landing">
-      <header className="top"><Logo /><nav aria-label="Navigation principale"><a href="#comment">Comment ça marche</a><Button variant="ghost" onClick={() => onStart()}>Commencer</Button></nav></header>
+      <header className="top"><Logo /><nav aria-label="Navigation principale"><a href="#comment">Comment ça marche</a><button className="nav-link" onClick={() => onHistory()}>Mes candidatures</button><Button variant="ghost" onClick={() => onStart()}>Commencer</Button></nav></header>
       <main>
         <section className="hero">
           <Constellation />
           <div className="hero-copy">
             <h1>Ton prochain stage,<br /><span>juste au coin</span></h1>
             <p>Choisis ton domaine et ta ville. Stage Finder repère les entreprises autour de toi et t’aide à leur écrire.</p>
-            <div className="hero-cta"><Button onClick={() => onStart()}>Trouver mon stage <Icon name="arrow" /></Button><a className="btn ghost" href="#comment">Comment ça marche</a></div>
+            <div className="hero-cta"><Button onClick={() => onStart()}>Trouver mon stage <Icon name="arrow" /></Button><Button variant="ghost" onClick={() => onHistory()}>Suivre mes candidatures</Button></div>
             <p className="hero-meta"><i className="dot" aria-hidden="true" />{FREE_MODE ? 'Gratuit pendant le lancement · un avis en échange' : 'Recherche gratuite · envoi dès 2,50 €'}</p>
           </div>
         </section>

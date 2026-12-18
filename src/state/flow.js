@@ -25,7 +25,10 @@ export const initial = { view:'landing', step:0, dir:1,
   location:{ city:'Paris', radius:10, latitude:null, longitude:null, keyword:'' }, companies:[], selected:[], applications:[], cv:null, letter:null, emailProvider:null, emailAccount:null, prepared:false, testEmailSent:false, payment:null, checkoutReturn:null, free:FREE_MODE, reviewPledge:false }
 export function reducer(s, a) {
   switch (a.type) {
-    case 'start': return { ...s, view:'flow', step:0, dir:1 }
+    case 'start': return { ...s, view:'flow', step:0, dir:1, historyMode:false }
+    case 'history': return { ...s, view:'history' }
+    case 'openHistory': return { ...s, view:'flow', step:STEPS.indexOf('dashboard'), dir:1, historyMode:true, applications:a.applications, emailAccount:a.account, emailProvider:'Google' }
+    case 'home': return { ...initial, free:s.free }
     case 'restore': return { ...s, checkoutReturn:null, ...a.value, view:'flow', step:STEPS.indexOf('payment'), dir:1, emailAccount:null, emailProvider:null, cv:null, letter:null, applications:[] }
     case 'next': {
       let target = Math.min(s.step+1, STEPS.length-1)

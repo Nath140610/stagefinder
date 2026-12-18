@@ -511,3 +511,10 @@ summary{min-height:44px;display:flex;align-items:center;font-size:var(--text-sub
   .admin-chart{gap:3px}
 }
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Coming back to follow applications */
+.landing .top nav>.nav-link{min-height:44px;padding:0;border:0;background:transparent;color:var(--label-2);font-size:var(--text-subhead)}
+.landing .top nav>.nav-link:hover{color:var(--label)}
+.dashboard-back{display:flex;flex-wrap:wrap;gap:10px}
+.application-detail a{font-weight:600;text-decoration:none}
+@media(max-width:680px){.landing .top nav{gap:12px}.landing .top nav>.nav-link{font-size:var(--text-footnote)}}
